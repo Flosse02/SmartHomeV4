@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react'
 
-const BLOCKED_KEYS = new Set(['F5', 'r', 'R', 'w', 'W'])
+// const BLOCKED_KEYS = new Set(['F5', 'r', 'R', 'w', 'W'])
 const EXIT_TAPS = 5
 const EXIT_TAP_WINDOW_MS = 2000
 
@@ -38,19 +38,19 @@ export function useKiosk() {
   }, [])
 
   // Intercept destructive key combos
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (
-        e.key === 'F5' ||
-        (e.ctrlKey && BLOCKED_KEYS.has(e.key)) ||
-        (e.altKey && e.key === 'F4')
-      ) {
-        e.preventDefault()
-      }
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [])
+  // useEffect(() => {
+  //   const handler = (e: KeyboardEvent) => {
+  //     if (
+  //       e.key === 'F5' ||
+  //       (e.ctrlKey && BLOCKED_KEYS.has(e.key)) ||
+  //       (e.altKey && e.key === 'F4')
+  //     ) {
+  //       e.preventDefault()
+  //     }
+  //   }
+  //   document.addEventListener('keydown', handler)
+  //   return () => document.removeEventListener('keydown', handler)
+  // }, [])
 
   // Secret exit: tap clock N times within window
   const handleClockTap = useCallback(() => {

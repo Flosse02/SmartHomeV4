@@ -1,0 +1,58 @@
+{
+  "pets": [
+    {
+      "id": "3915ae4a-c604-47fb-a018-4c9534760eef",
+      "name": "Bushka",
+      "species": "Cat",
+      "breed": "DSH",
+      "sex": "Male",
+      "birthday": "2017-08-11",
+      "approxAge": false,
+      "adoptedOn": "2023-08-22",
+      "vet": "Paws and Claws Mundaring",
+      "microchip": "956000016283183",
+      "insured": false,
+      "desexed": true
+    }
+  ],
+  "careItems": [
+    {
+      "id": "88f9198b-7652-4f4f-8c9b-b9ffbd04ea3b",
+      "petId": "3915ae4a-c604-47fb-a018-4c9534760eef",
+      "label": "Vaccination",
+      "intervalDays": 365,
+      "lastDone": "2024-09-28",
+      "atHome": false
+    }
+  ],
+  "appointments": [],
+  "log": [
+    {
+      "id": "a2c43b22-41a3-48c3-9d06-cc220000d7b3",
+      "petId": "3915ae4a-c604-47fb-a018-4c9534760eef",
+      "date": "2023-09-28",
+      "type": "vet",
+      "provider": "Paws and Claws Mundaring",
+      "what": [
+        "Injection"
+      ],
+      "careItemIds": [
+        "88f9198b-7652-4f4f-8c9b-b9ffbd04ea3b"
+      ]
+    },
+    {
+      "id": "f432e53d-e400-4821-b37a-028eaf519b4f",
+      "petId": "3915ae4a-c604-47fb-a018-4c9534760eef",
+      "date": "2024-09-28",
+      "type": "vet",
+      "provider": "Paws and Claws Mundaring",
+      "notes": "FRV, FCV, FPV",
+      "what": [
+        "Injection"
+      ],
+      "careItemIds": [
+        "88f9198b-7652-4f4f-8c9b-b9ffbd04ea3b"
+      ]
+    }
+  ]
+}

@@ -20,6 +20,7 @@
     "Clock",
     "Monitor",
     "Jellyfin",
+    "Pets",
     "Recipes",
     "Calendar",
     "Settings"
@@ -46,7 +47,7 @@
       "frequency": "fortnightly"
     },
     {
-      "id": "6c7da031-6ac4-47c3-95f9-70fd006f84b7",
+      "id": "63c5d661-782a-4e5f-91e1-18f2932db261",
       "type": "organic",
       "customName": "",
       "day": 3,

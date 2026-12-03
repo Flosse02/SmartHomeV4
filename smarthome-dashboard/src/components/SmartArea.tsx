@@ -18,11 +18,12 @@ const ClockTab = dynamic(() => import('../pages/ClockTab'), { ssr: false });
 const Monitor = dynamic(() => import('../pages/Monitor'), { ssr: false });
 const Jellyfin = dynamic(() => import('../pages/Jellyfin'), { ssr: false });
 const Recipes = dynamic(() => import('../pages/Recipes'), { ssr: false });
+const Pets = dynamic(() => import('../pages/Pets'), { ssr: false });
 const Solar = dynamic(() => import('../pages/Solar'), { ssr: false });
 
-export type SmartAreaTab = 'Pictures' | 'Music' | 'Home' | 'Notes' | 'Camera' | 'Solar' | 'Weather' | 'Clock' | 'Monitor' | 'Jellyfin' | 'Recipes' | 'Calendar' | 'Settings';
+export type SmartAreaTab = 'Pictures' | 'Music' | 'Home' | 'Notes' | 'Camera' | 'Solar' | 'Weather' | 'Clock' | 'Monitor' | 'Jellyfin' | 'Pets' | 'Recipes' | 'Calendar' | 'Settings';
 
-export const TABS: SmartAreaTab[] = ['Pictures', 'Music', 'Home', 'Notes', 'Camera', 'Solar', 'Weather', 'Clock', 'Monitor', 'Jellyfin', 'Recipes', 'Calendar', 'Settings'];
+export const TABS: SmartAreaTab[] = ['Pictures', 'Music', 'Home', 'Notes', 'Camera', 'Solar', 'Weather', 'Clock', 'Monitor', 'Jellyfin', 'Pets', 'Recipes', 'Calendar', 'Settings'];
 
 interface SmartAreaProps {
   activeTab:       SmartAreaTab;
@@ -77,6 +78,7 @@ export default function SmartArea({
       void import('../pages/ClockTab');
       void import('../pages/Monitor');
       void import('../pages/Jellyfin');
+      void import('../pages/Pets');
       void import('../pages/Recipes');
       void import('../pages/Solar');
     };
@@ -148,6 +150,9 @@ export default function SmartArea({
       }
       <div style={{ display: activeTab === 'Recipes' ? 'contents' : 'none' }}>
         <Recipes />
+      </div>
+      <div style={{ display: activeTab === 'Pets' ? 'contents' : 'none' }}>
+        <Pets />
       </div>
       {isCompact && (
         <div style={{ display: activeTab === 'Calendar' ? 'contents' : 'none' }}>
