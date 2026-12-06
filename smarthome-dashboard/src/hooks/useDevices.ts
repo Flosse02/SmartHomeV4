@@ -1,7 +1,17 @@
 import { NowPlaying } from '@/components/kiosk/types';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import * as mm from 'music-metadata-browser';
-import { HA_URL, HA_TOKEN, haFetch } from '@/lib/homeAssistant';
+import { haDevicesNow, haService, loadHa, useHa } from './useHa';
+import type { HaDevice } from '@/lib/haTypes';
+
+// Speakers come from the server's HA bridge and Jellyfin audio goes through this
+// server's /api/jellyfin routes, so neither the HA token nor the Jellyfin key is in the page.
+const MEDIA_TYPES = new Set(['speaker', 'speaker_group', 'tv', 'tablet', 'receiver']);
+const audioUrl = (itemId: string) => `/api/jellyfin/audio/${encodeURIComponent(itemId)}`;
+async function post(url: string, body: unknown) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `HTTP ${res.status}`);
+}
 
 export interface SmartDevice {
   id: string;
@@ -27,8 +37,6 @@ export type PlaybackState = {
 
 export type UseDevicesResult = ReturnType<typeof useDevices>
 
-const JF_URL   = process.env.NEXT_PUBLIC_JELLYFIN_URL      ?? '';
-const JF_KEY   = process.env.NEXT_PUBLIC_JELLYFIN_API_KEY  ?? '';
 
 export const BROWSER_DEVICE: SmartDevice = {
   id:       'browser',
@@ -112,67 +120,58 @@ export function useDevices() {
   }, [getAudio, patchPlayback]);
 
   // ── HA discovery ────────────────────────────────────────────────────
+  const ha = useHa();
+
   const discover = useCallback(async () => {
     setDiscovering(true);
     setDiscoverError(null);
     try {
-      const entities: any[] = await haFetch('/states');
-      const speakers = entities
-        .filter(e => e.entity_id.startsWith('media_player.') && e.state !== 'unavailable')
-        .map(e => ({
-          id:       e.entity_id,
-          name:     e.attributes.friendly_name ?? e.entity_id,
-          type:     'renderer' as const,
-          location: e.entity_id,
-          ip:       '',
-        }));
-      setHaDevices(speakers);
-    } catch (e: any) {
-      setDiscoverError(e.message);
+      await loadHa();
+      setHaDevices(haDevicesNow()
+        .filter(d => MEDIA_TYPES.has(d.type) && d.state !== 'unavailable')
+        .map(d => ({ id: d.id, name: d.name, type: 'renderer' as const, location: d.id, ip: '' })));
+    } catch (e) {
+      setDiscoverError(e instanceof Error ? e.message : 'Discovery failed');
     } finally {
       setDiscovering(false);
     }
   }, []);
 
-  // ── HA state sync ───────────────────────────────────────────────────
-  const syncHaDevice = useCallback(async (entityId: string) => {
-    try {
-      const e = await haFetch(`/states/${entityId}`);
+  // ── HA state sync (live from the bridge) ────────────────────────────
+  const applyHa = useCallback((d: HaDevice) => {
+    const duration = d.jellyfinItem ? (durationCacheRef.current[d.jellyfinItem] ?? 0) : 0;
+    const newPosition  = d.position ?? 0;
+    const prev         = playbackRef.current[d.id];
+    const prevPosition = prev?.position ?? 0;
 
-      const contentId: string = e.attributes.media_content_id ?? '';
-      const match    = contentId.match(/\/Audio\/([a-f0-9]+)\/stream/i);
-      const duration = match ? (durationCacheRef.current[match[1]] ?? 0) : 0;
+    const useNewPosition    = newPosition > 1 || (newPosition > 0 && prevPosition < 1);
+    const position          = useNewPosition ? newPosition : prevPosition;
+    const positionFetchedAt = useNewPosition
+      ? (d.positionAt ? new Date(d.positionAt).getTime() : Date.now())
+      : (prev?.positionFetchedAt ?? Date.now());
 
-      const newPosition  = e.attributes.media_position ?? 0;
-      const prev         = playbackRef.current[entityId];
-      const prevPosition = prev?.position ?? 0;
-
-      const useNewPosition    = newPosition > 1 || (newPosition > 0 && prevPosition < 1);
-      const position          = useNewPosition ? newPosition : prevPosition;
-      const positionFetchedAt = useNewPosition
-        ? (e.attributes.media_position_updated_at
-            ? new Date(e.attributes.media_position_updated_at).getTime()
-            : Date.now())
-        : (prev?.positionFetchedAt ?? Date.now());
-
-      patchPlayback(entityId, {
-        playing: e.state === 'playing',
-        position,
-        duration,
-        positionFetchedAt,
-        volume: e.attributes.volume_level ?? 1,
-        title:  e.attributes.media_title       ?? prev?.title,
-        artist: e.attributes.media_artist      ?? prev?.artist,
-        album:  e.attributes.media_album_name  ?? prev?.album,
-      });
-    } catch { /* ignore */ }
+    patchPlayback(d.id, {
+      playing: d.state === 'playing',
+      position,
+      duration,
+      positionFetchedAt,
+      volume: d.volume ?? 1,
+      title:  d.title  ?? prev?.title,
+      artist: d.artist ?? prev?.artist,
+      album:  d.album  ?? prev?.album,
+    });
   }, [patchPlayback]);
 
   useEffect(() => {
-    if (!haDevices.length) return;
-    const id = setInterval(() => haDevices.forEach(d => syncHaDevice(d.location)), 2000);
-    return () => clearInterval(id);
-  }, [haDevices, syncHaDevice]);
+    const wanted = new Set(haDevices.map(d => d.location));
+    ha.devices.forEach(d => { if (wanted.has(d.id)) applyHa(d); });
+  }, [ha.devices, haDevices, applyHa]);
+
+  /** Ask the bridge for fresh state now (pushes normally keep it current). */
+  const syncHaDevice = useCallback(async (entityId: string) => {
+    void entityId;
+    await loadHa();
+  }, []);
 
   // ── Play ─────────────────────────────────────────────────────────────
   const playOnDevice = useCallback(async (
@@ -185,7 +184,7 @@ export function useDevices() {
     if (durationSecs) durationCacheRef.current[itemId] = durationSecs;
 
     if (device.type === 'browser') {
-      const url   = `${JF_URL}/Audio/${itemId}/stream.mp3?api_key=${JF_KEY}`;
+      const url   = audioUrl(itemId);
       const audio = getAudio();
 
       audio.pause();
@@ -217,19 +216,12 @@ export function useDevices() {
       return;
     }
 
-    const streamUrl = `${JF_URL}/Audio/${itemId}/stream.mp3?api_key=${JF_KEY}`
-      + (seekToSeconds > 0 ? `&StartTimeTicks=${Math.floor(seekToSeconds * 10_000_000)}` : '');
-
-    await fetch(`${HA_URL}/api/services/media_player/play_media`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        entity_id:          device.location,
-        media_content_id:   streamUrl,
-        media_content_type: 'music',
-        enqueue:            'play',
-      }),
-    });
+    try {
+      await post('/api/jellyfin/cast', { entity_id: device.location, itemId, startSeconds: seekToSeconds });
+    } catch (e) {
+      console.error('Cast failed:', e);
+      return;
+    }
 
     patchPlayback(device.location, {
       playing:           true,
@@ -243,22 +235,14 @@ export function useDevices() {
   // ── Pause ────────────────────────────────────────────────────────────
   const pauseDevice = useCallback(async (device: SmartDevice) => {
     if (device.type === 'browser') { getAudio().pause(); return; }
-    await fetch(`${HA_URL}/api/services/media_player/media_pause`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entity_id: device.location }),
-    });
+    await haService('media_player', 'media_pause', device.location).catch(e => console.warn(e));
     syncHaDevice(device.location);
   }, [getAudio, syncHaDevice]);
 
   // ── Resume ───────────────────────────────────────────────────────────
   const resumeDevice = useCallback(async (device: SmartDevice) => {
     if (device.type === 'browser') { await getAudio().play(); return; }
-    await fetch(`${HA_URL}/api/services/media_player/media_play`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entity_id: device.location }),
-    });
+    await haService('media_player', 'media_play', device.location).catch(e => console.warn(e));
     syncHaDevice(device.location);
   }, [getAudio, syncHaDevice]);
 
@@ -268,11 +252,7 @@ export function useDevices() {
     if (!state?.duration) return;
     const position = ratio * state.duration;
     if (device.type === 'browser') { getAudio().currentTime = position; return; }
-    await fetch(`${HA_URL}/api/services/media_player/media_seek`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entity_id: device.location, seek_position: position }),
-    });
+    await haService('media_player', 'media_seek', device.location, { seek_position: position }).catch(e => console.warn(e));
   }, [getAudio, playback]);
 
   // ── Stop browser ─────────────────────────────────────────────────────
@@ -285,11 +265,7 @@ export function useDevices() {
   // ── Volume ───────────────────────────────────────────────────────────
   const setVolume = useCallback(async (device: SmartDevice, volume: number) => {
     if (device.type === 'browser') return; // handled via audioRef in MusicPlayer
-    await fetch(`${HA_URL}/api/services/media_player/volume_set`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${HA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entity_id: device.location, volume_level: Math.max(0, Math.min(1, volume)) }),
-    });
+    await haService('media_player', 'volume_set', device.location, { volume_level: Math.max(0, Math.min(1, volume)) }).catch(e => console.warn(e));
   }, []);
 
   // ── Play local URL ───────────────────────────────────────────────────

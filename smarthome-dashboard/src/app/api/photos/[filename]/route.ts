@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { readSettings } from '@/lib/settings';
+import { broadcastPhotos, listPhotos, PHONE_PHOTO, photoDir } from '@/lib/photos';
 
 export async function GET(
   _req: Request,
@@ -33,4 +34,16 @@ export async function GET(
   } catch {
     return new NextResponse('Not found', { status: 404 });
   }
+}
+
+/** Remove a photo the phone added (phone-*.jpg|png|webp only). Returns the new list. */
+export async function DELETE(_req: Request, { params }: { params: Promise<{ filename: string }> }) {
+  const { filename } = await params;
+  const name = path.basename(filename);
+  if (name !== filename || !PHONE_PHOTO.test(name)) {
+    return NextResponse.json({ error: 'Only photos sent from the phone can be removed here' }, { status: 403 });
+  }
+  await fs.unlink(path.join(photoDir(), name)).catch(() => undefined);
+  await broadcastPhotos();
+  return NextResponse.json(await listPhotos());
 }

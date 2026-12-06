@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { env } from '@/lib/env';
 
-const BASE = process.env.NEXT_PUBLIC_JELLYFIN_URL?.replace(/\/$/, '');
-const KEY  = process.env.NEXT_PUBLIC_JELLYFIN_API_KEY;
+const BASE = env('JELLYFIN_URL')?.replace(/\/$/, '');
+const KEY  = env('JELLYFIN_API_KEY');
 
 export async function GET() {
   if (!BASE || !KEY) {

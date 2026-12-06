@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
+import { env } from '@/lib/env';
 
-const RADARR_BASE = process.env.NEXT_PUBLIC_RADARR_URL?.replace(/\/$/, '');
-const RADARR_KEY  = process.env.NEXT_PUBLIC_RADARR_KEY;
-const SONARR_BASE = process.env.NEXT_PUBLIC_SONARR_URL?.replace(/\/$/, '');
-const SONARR_KEY  = process.env.NEXT_PUBLIC_SONARR_KEY;
+const RADARR_BASE = env('RADARR_URL')?.replace(/\/$/, '');
+const RADARR_KEY  = env('RADARR_KEY');
+const SONARR_BASE = env('SONARR_URL')?.replace(/\/$/, '');
+const SONARR_KEY  = env('SONARR_KEY');
 
 async function fetchQueue(base: string, key: string, type: 'movie' | 'tv') {
   const res = await fetch(`${base}/api/v3/queue?pageSize=50&includeUnknownMovieItems=true`, {

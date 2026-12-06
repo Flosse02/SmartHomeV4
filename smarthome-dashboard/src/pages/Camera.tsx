@@ -1,13 +1,12 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useSmartHome } from '@/hooks/useSmartHome';
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { AddIcon, CloseIcon, MinusIcon } from '@/lib/icons';
 
-const ReactPlayer = dynamic(() => import('react-player'), { ssr: false });
-
-const TEST_MODE = true;
+// Snapshots through this server (/api/ha/camera/<id>), refreshed every couple of
+// seconds: HA's live stream URL needs the token, which must stay off the browser.
+const SNAPSHOT_MS = 2000;
 
 export default function Camera() {
     const { cameras } = useSmartHome();
@@ -122,14 +121,17 @@ export default function Camera() {
 }
 
 function CameraFeed({ entityId, name, onClick }: { entityId: string; name: string; onClick: () => void }) {
-    const realUrl = `${process.env.NEXT_PUBLIC_HA_URL}/api/camera_proxy_stream/${entityId}?token=${process.env.NEXT_PUBLIC_HA_TOKEN}`;
-    const mockUrl = 'https://www.w3schools.com/html/mov_bbb.mp4';
-    const streamUrl = TEST_MODE ? mockUrl : realUrl;
+    const [tick, setTick] = useState(() => Date.now());
+    useEffect(() => {
+        const t = setInterval(() => setTick(Date.now()), SNAPSHOT_MS);
+        return () => clearInterval(t);
+    }, []);
 
     return (
         <div className="camera-card" onClick={onClick}>
             <div className="camera-feed">
-                <ReactPlayer url={streamUrl} playing muted width="100%" height="100%" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/ha/camera/${encodeURIComponent(entityId)}?t=${tick}`} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
         </div>
     );

@@ -8,7 +8,7 @@ import {
   petAge, petStatus, relativeDays, statusOf, today,
   type Appointment, type CareItem, type Pet,
 } from '@/lib/pets';
-import { Avatar, CareItemForm, CareLogModal, LogEditModal, LogEntryModal, PetDetail, PetForm, ScheduleModal } from '@/components/PetModals';
+import { Avatar, attachmentNote, CareItemForm, CareLogModal, LogEditModal, LogEntryModal, PetDetail, PetForm, ScheduleModal } from '@/components/PetModals';
 
 type ModalState =
   | { kind: 'pet'; petId?: string }
@@ -214,7 +214,7 @@ export default function Pets() {
           <div className="pets-row" key={l.id}>
             <div className="pets-row-text">
               <button className="pets-linklike" onClick={() => setEditLogId(l.id)}>{petById.get(l.petId)?.name} · {l.what.length ? l.what.join(', ') : logTypeLabel(l.type)}</button>
-              <span>{formatDate(l.date)}{l.provider ? ` · ${l.provider}` : ''}{l.cost != null ? ` · $${l.cost.toFixed(2)}` : ''}</span>
+              <span>{formatDate(l.date)}{l.provider ? ` · ${l.provider}` : ''}{l.cost != null ? ` · $${l.cost.toFixed(2)}` : ''}{attachmentNote(l)}</span>
             </div>
           </div>
         ))}

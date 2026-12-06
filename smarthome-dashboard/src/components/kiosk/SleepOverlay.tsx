@@ -5,6 +5,7 @@ import type { CalendarEvent, NowPlaying } from './types'
 import { groupUpcomingEvents, formatEventTime } from './calendarUtils'
 import { FastForwardIcon, FastRewindIcon, MusicIcon, PauseIcon } from '@/lib/icons'
 import Clock from '../Clock'
+import { binColor, binLabel, nextBinDay, useBins } from '@/lib/bins'
 
 // ─── Clock ────────────────────────────────────────────────────────────────────
 
@@ -57,6 +58,34 @@ function CalendarStrip({ events }: CalendarStripProps) {
           ))
         )}
       </div>
+    </div>
+  )
+}
+
+// ─── Bin reminder ─────────────────────────────────────────────────────────────
+
+function BinReminder() {
+  const bins = useBins()
+  const next = nextBinDay(bins)
+  if (!next) return null
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const diff = Math.round((next.date.getTime() - today.getTime()) / 86400000)
+  const when =
+    diff === 0 ? 'Bins today' :
+    diff === 1 ? 'Bins out tonight' :
+    `Next bins · ${next.date.toLocaleDateString('en-AU', { weekday: 'long' })}`
+
+  return (
+    <div className={`sleep-bins ${diff <= 1 ? 'sleep-bins--soon' : ''}`}>
+      <span className="sleep-bins-label">{when}</span>
+      {next.bins.map(b => (
+        <span key={b.id} className="sleep-bins-item">
+          <span className="cal-bin-dot" style={{ background: binColor(b) }} />
+          {binLabel(b)}
+        </span>
+      ))}
     </div>
   )
 }
@@ -152,6 +181,8 @@ export default function SleepOverlay({
       <Clock fontSize={72} monoChrome={true} />
 
       <div className="divider" />
+
+      <BinReminder />
 
       <CalendarStrip events={events} />
 

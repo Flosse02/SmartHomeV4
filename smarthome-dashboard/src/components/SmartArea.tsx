@@ -7,6 +7,7 @@ import MusicPlayer from '../pages/MusicPlayer';
 import SmartHome from '../pages/SmartHome';
 import Clock from './Clock';
 import { SmartDevice, useDevices, UseDevicesResult } from '@/hooks/useDevices';
+import { useConfig } from '@/hooks/useConfig';
 import { Weather } from './Weather';
 import CalendarPanel from './CalendarPanel';
 
@@ -45,10 +46,7 @@ export default function SmartArea({
   mainPage,
 }: SmartAreaProps) {
   const [selectedDevice, setSelectedDevice] = useState<SmartDevice | null>(null);
-  const isJellyfinConfigured = process.env.NEXT_PUBLIC_JELLYFIN_URL &&
-                             process.env.NEXT_PUBLIC_JELLYFIN_URL !== '' &&
-                             process.env.NEXT_PUBLIC_JELLYFIN_API_KEY &&
-                             process.env.NEXT_PUBLIC_JELLYFIN_API_KEY !== '';
+  const isJellyfinConfigured = !!useConfig()?.jellyfin; // asked from the server: the key stays there
 
   // Warm the JS chunks for the not-yet-visited tabs during idle time so the
   // first click on Jellyfin/Monitor/etc. doesn't pay a load/compile delay.

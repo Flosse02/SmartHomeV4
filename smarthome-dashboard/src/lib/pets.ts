@@ -26,8 +26,17 @@ export interface Pet {
   insurance?: string;      // provider, only kept when insured
   desexed?: boolean;
   notes?: string;
-  photo?: string;         // small JPEG data URL (resized in the browser)
+  photo?: string;         // small JPEG data URL (resized in the browser) or an uploaded /api/pets/files/ path
 }
+
+/** A photo or receipt uploaded to /api/pets/files and attached to a log entry. */
+export type AttachmentKind = 'photo' | 'receipt';
+export interface Attachment {
+  id: string;
+  url: string;            // /api/pets/files/<uuid>.<ext>
+  kind: AttachmentKind;
+}
+export const PET_FILE_URL = /^\/api\/pets\/files\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/;
 
 /** Something you need to do. Due date is derived: lastDone + intervalDays, or the fixed dueDate. */
 export interface CareItem {
@@ -64,6 +73,7 @@ export interface LogEntry {
   notes?: string;
   what: string[];         // care item / treatment labels done at this entry
   careItemIds: string[];
+  attachments?: Attachment[];
 }
 
 export interface PetsDb {

@@ -37,7 +37,8 @@
       "type": "general",
       "customName": "",
       "day": 3,
-      "frequency": "fortnightly"
+      "frequency": "fortnightly",
+      "anchorDate": "2026-12-16"
     },
     {
       "id": "57b54aed-dccb-4ef7-b791-ddbe99edc3d2",

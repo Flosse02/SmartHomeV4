@@ -75,7 +75,7 @@ function Node({
 export default function Solar() {
   const solar = useSolar();
 
-  if (!process.env.NEXT_PUBLIC_HA_TOKEN) {
+  if (solar.configured === false) {
     return (
       <div className="home-unconfigured">
         <div className="home-unconfigured-title">Home Assistant not configured</div>

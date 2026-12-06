@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 
-const BASE = process.env.NEXT_PUBLIC_JELLYFIN_URL ?? '';
-const API_KEY = process.env.NEXT_PUBLIC_JELLYFIN_API_KEY ?? '';
+// Through this server's /api/jellyfin proxy: the API key never reaches the browser.
 
 export interface JellyfinItem {
   Id: string;
@@ -23,7 +22,7 @@ export function useJellyfinLibrary() {
     setLoading(true);
     try {
       const res = await fetch(
-        `${BASE}/Items?SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=Audio&Recursive=true&Limit=30&api_key=${API_KEY}`
+        `/api/jellyfin/items?SearchTerm=${encodeURIComponent(query)}&IncludeItemTypes=Audio&Recursive=true&Limit=30`
       );
       const data = await res.json();
       setResults(data.Items ?? []);
@@ -36,7 +35,7 @@ export function useJellyfinLibrary() {
     setLoading(true);
     try {
       const res = await fetch(
-        `${BASE}/Items?IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=20&api_key=${API_KEY}`
+        `/api/jellyfin/items?IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=20`
       );
       const data = await res.json();
       setResults(data.Items ?? []);
@@ -49,7 +48,7 @@ export function useJellyfinLibrary() {
     setLoading(true);
     try {
       const res = await fetch(
-        `${BASE}/Items?ParentId=${albumId}&IncludeItemTypes=Audio&Recursive=true&SortBy=IndexNumber&api_key=${API_KEY}`
+        `/api/jellyfin/items?ParentId=${encodeURIComponent(albumId)}&IncludeItemTypes=Audio&Recursive=true&SortBy=IndexNumber`
       );
       const data = await res.json();
       setResults(data.Items ?? []);
@@ -60,7 +59,7 @@ export function useJellyfinLibrary() {
 
   const imageUrl = (item: JellyfinItem) =>
     item.ImageTags?.Primary
-      ? `${BASE}/Items/${item.Id}/Images/Primary?api_key=${API_KEY}&maxHeight=60&quality=80`
+      ? `/api/jellyfin/image/${encodeURIComponent(item.Id)}?maxHeight=60`
       : null;
 
   const ticksToTime = (ticks?: number) => {

@@ -3,54 +3,16 @@
 import { AddIcon, CloseIcon } from '@/lib/icons';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { ShoppingNote, ShoppingItem } from '@/app/types/shoppingNote';
+import { useNotes } from '@/hooks/useNotes';
+import type { StickyNote as SharedNote } from '@/lib/notes';
 
-// A sticky note's own per-note checklist has no concept of amount/unit/recipe
-// source — that richness belongs to the synced shopping list (ShoppingItem)
-// only, so it gets its own simple, local-only item shape.
-interface NoteChecklistItem {
-    id: string;
-    text: string;
-    checked: boolean;
-}
-
-interface StickyNote {
-    id: number;
-    title: string;
-    text: string;
-    color: keyof typeof COLORS;
-    x: number;
-    y: number;
-    mode: 'note' | 'checklist';
-    items: NoteChecklistItem[];
-}
+// Sticky notes are stored on the server and shared with the phone app (hooks/useNotes).
+type StickyNote = SharedNote;
 
 const EMPTY_SHOPPING_NOTE: ShoppingNote = { items: [], updatedAt: '' };
 
 function fmtAmount(item: ShoppingItem): string {
     return [item.amount != null ? String(item.amount) : null, item.unit || null].filter(Boolean).join(' ');
-}
-
-function normalizeStickyNote(note: Partial<StickyNote> & { id: number }): StickyNote {
-    return {
-        title: 'New note',
-        text: '',
-        color: 'yellow',
-        x: 50,
-        y: 50,
-        mode: 'note',
-        items: [],
-        ...note,
-    };
-}
-
-// A stale nextId could previously hand out an id already in use by another
-// note (fixed above), leaving two notes sharing one id in already-saved
-// data. Since updates match by id, that pair could get silently stuck
-// together. Collapse any such duplicates back down to one note per id.
-function dedupeNotesById(notes: StickyNote[]): StickyNote[] {
-    const byId = new Map<number, StickyNote>();
-    for (const note of notes) byId.set(note.id, note);
-    return Array.from(byId.values());
 }
 
 const COLORS = {
@@ -63,22 +25,7 @@ const COLORS = {
 } as const;
 
 export default function Notes() {
-    // Computed once at mount: the loaded notes, plus the id to hand out next.
-    // nextId must start past the highest id already in use (not a hardcoded
-    // value) — otherwise a reload can hand a new note an id that collides
-    // with an existing one, and since updates match by id, the two notes end
-    // up silently sharing state (toggling one toggles both).
-    const [initial] = useState(() => {
-        const seed = [normalizeStickyNote({ id: 1, title: 'Welcome!', text: 'Move me around!' })];
-        if (typeof window === 'undefined') return { notes: seed, nextId: 2 };
-        const saved = localStorage.getItem('sticky-notes');
-        // Older saved notes predate mode/items — normalize on load so they still render.
-        const loaded = saved ? (JSON.parse(saved) as StickyNote[]).map(normalizeStickyNote) : seed;
-        const notes = dedupeNotesById(loaded);
-        const nextId = notes.reduce((max, n) => Math.max(max, n.id), 1) + 1;
-        return { notes, nextId };
-    });
-    const [notes, setNotes] = useState<StickyNote[]>(initial.notes);
+    const { notes, update: updateNote, add, remove: deleteNote } = useNotes();
     const [selectedColor, setSelectedColor] = useState<keyof typeof COLORS>(
         () => {
             if (typeof window === 'undefined') return 'yellow';
@@ -86,12 +33,8 @@ export default function Notes() {
         }
     );
     const [topZ, setTopZ] = useState(10);
-    const nextId = useRef(initial.nextId);
     const boardRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        localStorage.setItem('sticky-notes', JSON.stringify(notes));
-    }, [notes]);
     useEffect(() => {
         localStorage.setItem('sticky-color', selectedColor);
     }, [selectedColor]);
@@ -164,36 +107,28 @@ export default function Notes() {
         patchShoppingNote({ items: shoppingNote.items.filter(i => i.id !== id) });
 
 
-    const addNote = () => {
-        setNotes(prev => [...prev, normalizeStickyNote({
-        id: nextId.current++,
-        color: selectedColor,
+    const addNote = () => add({
+        title: 'New note', text: '', color: selectedColor, mode: 'note', items: [],
         x: Math.random() * 200 + 20,
         y: Math.random() * 150 + 20,
-        })]);
+    });
+
+    const patchItems = (noteId: string, fn: (items: StickyNote['items']) => StickyNote['items']) => {
+        const note = notes.find(n => n.id === noteId);
+        if (note) updateNote(noteId, { items: fn(note.items) });
     };
 
-    const deleteNote = (id: number) => setNotes(prev => prev.filter(n => n.id !== id));
-    const updateNote = (id: number, patch: Partial<StickyNote>) =>
-        setNotes(prev => prev.map(n => n.id === id ? { ...n, ...patch } : n));
-
-    const addNoteItem = (id: number, text: string) => {
+    const addNoteItem = (id: string, text: string) => {
         const value = text.trim();
         if (!value) return;
-        setNotes(prev => prev.map(n => n.id === id
-            ? { ...n, items: [...n.items, { id: crypto.randomUUID(), text: value, checked: false }] }
-            : n));
+        patchItems(id, items => [...items, { id: crypto.randomUUID(), text: value, checked: false }]);
     };
 
-    const toggleNoteItem = (noteId: number, itemId: string) =>
-        setNotes(prev => prev.map(n => n.id === noteId
-            ? { ...n, items: n.items.map(i => i.id === itemId ? { ...i, checked: !i.checked } : i) }
-            : n));
+    const toggleNoteItem = (noteId: string, itemId: string) =>
+        patchItems(noteId, items => items.map(i => i.id === itemId ? { ...i, checked: !i.checked } : i));
 
-    const removeNoteItem = (noteId: number, itemId: string) =>
-        setNotes(prev => prev.map(n => n.id === noteId
-            ? { ...n, items: n.items.filter(i => i.id !== itemId) }
-            : n));
+    const removeNoteItem = (noteId: string, itemId: string) =>
+        patchItems(noteId, items => items.filter(i => i.id !== itemId));
 
     const startDrag = useCallback((e: React.MouseEvent, note: StickyNote) => {
         if ((e.target as HTMLElement).closest('button, input, textarea')) return;
@@ -216,7 +151,7 @@ export default function Notes() {
         };
         window.addEventListener('mousemove', onMove);
         window.addEventListener('mouseup', onUp);
-    }, []);
+    }, [updateNote]);
 
 
     return (

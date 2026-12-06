@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { env } from '@/lib/env';
 
-const BASE = process.env.NEXT_PUBLIC_SONARR_URL?.replace(/\/$/, '');
-const KEY  = process.env.NEXT_PUBLIC_SONARR_KEY;
+const BASE = env('SONARR_URL')?.replace(/\/$/, '');
+const KEY  = env('SONARR_KEY');
 
 const headers = () => ({ 'X-Api-Key': KEY!, 'Content-Type': 'application/json' });
 

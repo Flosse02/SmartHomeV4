@@ -36,9 +36,7 @@ function DeviceCard({ device, smarthome }: { device: SmartHomeDevice; smarthome:
   const isMuted   = device.attributes.is_volume_muted ?? false;
   const mediaTitle    = device.attributes.media_title;
   const mediaArtist   = device.attributes.media_artist;
-  const entityPicture = device.attributes.entity_picture
-    ? `${process.env.NEXT_PUBLIC_HA_URL}${device.attributes.entity_picture}`
-    : null;
+  const entityPicture: string | null = device.attributes.entity_picture ?? null; // proxied by this server
 
   const typeIcon = device.type === 'tv'           ? <TvIcon />
     : device.type === 'speaker_group'             ? <SpeakerGroupIcon />
@@ -155,14 +153,17 @@ export default function SmartHome({ selectedDevice, onSelectDevice, devices }: S
   const allLightsOn = smarthome.lights.length > 0 && smarthome.lights.every(d => d.state === 'on');
   const anyLightOn  = smarthome.lights.some(d => d.state === 'on');
 
-  if (!process.env.NEXT_PUBLIC_HA_TOKEN) {
+  const [nightMode, setNightMode] = useState(false);
+  const [awayMode, setAwayMode]   = useState(false);
+
+  if (smarthome.configured === false) {
     return (
       <div className="home-unconfigured">
         <div className="home-unconfigured-title">Home Assistant not configured</div>
         <div className="home-unconfigured-body">Add to <code>.env.local</code>:</div>
         <pre className="home-unconfigured-pre">
-          NEXT_PUBLIC_HA_URL=http://homeassistant.local:8123{'\n'}
-          NEXT_PUBLIC_HA_TOKEN=your_long_lived_token
+          HA_URL=http://homeassistant.local:8123{'\n'}
+          HA_TOKEN=your_long_lived_token
         </pre>
       </div>
     );
@@ -175,8 +176,6 @@ export default function SmartHome({ selectedDevice, onSelectDevice, devices }: S
 
   const handleLightsToggle = () => smarthome.toggleAllLights(!anyLightOn);
  
-  const [nightMode, setNightMode] = useState(false);
-  const [awayMode, setAwayMode]   = useState(false);
  
   const handleNightMode = () => {
     const next = !nightMode;

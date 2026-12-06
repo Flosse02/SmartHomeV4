@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { LeftCalendarArrowIcon, LogoutIcon, RightCalendarArrowIcon } from '@/lib/icons';
 import GoogleAuthButton from '@/components/form/GoogleAuthButton';
+import { binsOn, binColor, binLabel, nextBinDay, useBins } from '@/lib/bins';
 
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -395,6 +396,7 @@ export default function CalendarPanel() {
   const [viewed, setViewed] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
   const [addDate, setAddDate] = useState<Date | null>(null);
+  const bins = useBins();
 
   // Fetch events when logged in or month changes
   useEffect(() => {
@@ -464,6 +466,15 @@ export default function CalendarPanel() {
     setSelected(null);
   };
 
+  // Bin reminder in the header when collection is today or tomorrow
+  const upcomingBins = nextBinDay(bins, today);
+  const binDayDiff = upcomingBins
+    ? Math.round((upcomingBins.date.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000)
+    : null;
+  const binReminder = upcomingBins && binDayDiff !== null && binDayDiff <= 1
+    ? { when: binDayDiff === 0 ? 'today' : 'tomorrow', bins: upcomingBins.bins }
+    : null;
+
   // Don't blur when logged in
   const isLoggedIn = !!session;
 
@@ -493,6 +504,18 @@ export default function CalendarPanel() {
           <button className="cal-nav" onClick={() => setViewed(new Date(year, month + 1, 1))}><RightCalendarArrowIcon /></button>
         </div>
 
+        {binReminder && (
+          <div className="cal-bin-reminder">
+            <span className="cal-bin-reminder-label">Bins {binReminder.when}</span>
+            {binReminder.bins.map(b => (
+              <span key={b.id} className="cal-bin-chip">
+                <span className="cal-bin-dot" style={{ background: binColor(b) }} />
+                {binLabel(b)}
+              </span>
+            ))}
+          </div>
+        )}
+
         {month !== today.getMonth() && (
           <button className="cal-today" onClick={goToToday}>Today</button>
         )}
@@ -508,6 +531,9 @@ export default function CalendarPanel() {
                 d.getMonth() === month &&
                 d.getFullYear() === year;
             });
+
+            const cellDate = new Date(year, month + (cell.type === 'prev' ? -1 : cell.type === 'next' ? 1 : 0), cell.day);
+            const cellBins = binsOn(bins, cellDate);
 
             const handleCellClick = () => {
               if (!isLoggedIn) return;
@@ -526,7 +552,16 @@ export default function CalendarPanel() {
                 className={`cal-cell cal-cell--clickable ${cell.type !== 'current' ? 'cal-cell--faded' : ''} ${isToday(cell.day, cell.type) ? 'cal-cell--today' : ''}`}
                 onClick={handleCellClick}
               >
-                <span className="cal-day-number">{cell.day}</span>
+                <div className="cal-cell-head">
+                  {cellBins.length > 0 && (
+                    <span className="cal-bins" title={cellBins.map(binLabel).join(', ')}>
+                      {cellBins.map(b => (
+                        <span key={b.id} className="cal-bin-dot" style={{ background: binColor(b) }} />
+                      ))}
+                    </span>
+                  )}
+                  <span className="cal-day-number">{cell.day}</span>
+                </div>
                 {cellEvents.map((e, j) => {
                   const timeStr = e.start?.dateTime
                     ? new Date(e.start.dateTime).toLocaleTimeString('en-AU', {

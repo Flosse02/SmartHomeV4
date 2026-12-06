@@ -17,6 +17,7 @@ import {
   statusOf,
   today,
   type Appointment,
+  type Attachment,
   type CareItem,
   type LogEntry,
   type LogType,
@@ -215,7 +216,7 @@ export function PetDetail({
               <div className="pets-row-text">
                 <button className="pets-linklike" onClick={() => onEditLog(l)}>{l.what.length ? l.what.join(', ') : logTypeLabel(l.type)}</button>
                 <span>
-                  {formatDate(l.date, true)}{l.provider ? ` · ${l.provider}` : ''}{l.cost != null ? ` · $${l.cost.toFixed(2)}` : ''}
+                  {formatDate(l.date, true)}{l.provider ? ` · ${l.provider}` : ''}{l.cost != null ? ` · $${l.cost.toFixed(2)}` : ''}{attachmentNote(l)}
                 </span>
               </div>
               <span className="pets-when">{logTypeLabel(l.type)}</span>
@@ -605,6 +606,41 @@ export function ScheduleModal({
   );
 }
 
+// ── Photos and receipts on a log entry (uploaded from the phone app) ───────
+
+export const attachmentNote = (l: LogEntry) => {
+  const n = l.attachments?.length ?? 0;
+  return n ? ` · ${n} file${n === 1 ? '' : 's'}` : '';
+};
+
+function Attachments({ items, onRemove }: { items: Attachment[]; onRemove?: (id: string) => void }) {
+  const [open, setOpen] = useState<Attachment | null>(null);
+  return (
+    <>
+      <div className="pets-files">
+        {items.map(a => (
+          <div className="pets-file" key={a.id}>
+            <button type="button" className="pets-file-thumb" onClick={() => setOpen(a)} aria-label={`Open ${a.kind}`}>
+              <img src={a.url} alt="" />
+            </button>
+            <span className="pets-hint">{a.kind === 'receipt' ? 'Receipt' : 'Photo'}</span>
+            {onRemove && (
+              <button type="button" className="pets-icon-btn pets-file-remove" aria-label={`Remove ${a.kind}`} onClick={() => onRemove(a.id)}>
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {open && (
+        <div className="pets-backdrop pets-backdrop--top pets-viewer" onMouseDown={() => setOpen(null)}>
+          <img src={open.url} alt={open.kind === 'receipt' ? 'Receipt' : 'Photo'} />
+        </div>
+      )}
+    </>
+  );
+}
+
 // ── Edit / delete a log entry ───────────────────────────────────────────────
 
 export function LogEditModal({
@@ -620,6 +656,7 @@ export function LogEditModal({
   const [provider, setProvider] = useState(entry.provider ?? '');
   const [what, setWhat] = useState(entry.what.join(', '));
   const [notes, setNotes] = useState(entry.notes ?? '');
+  const [files, setFiles] = useState<Attachment[]>(entry.attachments ?? []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { busy, err, submit } = useSubmit();
   const parsedCost = parseFloat(cost);
@@ -633,6 +670,7 @@ export function LogEditModal({
             id: entry.id, type, date, provider, notes,
             cost: Number.isFinite(parsedCost) ? parsedCost : undefined,
             what: what.split(',').map(w => w.trim()).filter(Boolean),
+            attachments: files,
           });
           onClose();
         });
@@ -645,6 +683,11 @@ export function LogEditModal({
         <Field label="Provider"><input className="pets-input" value={provider} onChange={e => setProvider(e.target.value)} /></Field>
         <Field label="What was done (comma separated)"><input className="pets-input" value={what} onChange={e => setWhat(e.target.value)} /></Field>
         <Field label="Notes"><textarea className="pets-input" rows={3} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
+        {files.length > 0 && (
+          <Group label="Photos and receipts">
+            <Attachments items={files} onRemove={id => setFiles(fs => fs.filter(f => f.id !== id))} />
+          </Group>
+        )}
         <span className="pets-hint">Changing the date also moves the last done date of the care items this entry ticked off.</span>
         <Footer busy={busy} err={err} onClose={onClose} saveLabel="Save changes" />
         <div className="pets-danger">
@@ -689,7 +732,7 @@ export function CareLogModal({ db, onClose, onEdit }: { db: PetsDb; onClose: () 
         <div className="pets-row" key={l.id}>
           <div className="pets-row-text">
             <button className="pets-linklike" onClick={() => onEdit(l)}>{name(l.petId)} · {l.what.length ? l.what.join(', ') : logTypeLabel(l.type)}</button>
-            <span>{formatDate(l.date, true)}{l.provider ? ` · ${l.provider}` : ''}{l.cost != null ? ` · $${l.cost.toFixed(2)}` : ''}{l.notes ? ` · ${l.notes}` : ''}</span>
+            <span>{formatDate(l.date, true)}{l.provider ? ` · ${l.provider}` : ''}{l.cost != null ? ` · $${l.cost.toFixed(2)}` : ''}{attachmentNote(l)}{l.notes ? ` · ${l.notes}` : ''}</span>
           </div>
           <span className="pets-when">{logTypeLabel(l.type)}</span>
         </div>

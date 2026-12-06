@@ -262,6 +262,89 @@ body {
   cursor: pointer;
 }
 
+.cal-cell-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 4px;
+}
+
+.cal-cell-head .cal-day-number { flex: 1; }
+
+.cal-bins {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+/* Lid-shaped marker for a bin collection */
+.cal-bin-dot {
+  display: inline-block;
+  width: 10px;
+  height: 7px;
+  border-radius: 3px 3px 1px 1px;
+  flex-shrink: 0;
+}
+
+.cal-cell--faded .cal-bin-dot { opacity: 0.4; }
+
+.cal-bin-reminder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -8px 0 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.cal-bin-reminder-label {
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--accent);
+}
+
+.cal-bin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-overlay);
+}
+
+/* Bin reminder on the sleep screen */
+.sleep-bins {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px 0;
+  font-size: 15px;
+  color: rgba(255,255,255,0.55);
+}
+
+.sleep-bins--soon { color: rgba(255,255,255,0.9); }
+
+.sleep-bins-label {
+  font-size: 12px;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.35);
+}
+
+.sleep-bins--soon .sleep-bins-label { color: rgba(255,255,255,0.7); }
+
+.sleep-bins-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sleep-bins-item .cal-bin-dot { width: 14px; height: 9px; }
+
 .cal-event:hover { opacity: 0.8; }
 .cal-event-time { opacity: 0.8; flex-shrink: 0; }
 .cal-event-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1887,6 +1970,150 @@ body {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.02);
   overflow: hidden;
+}
+
+/* Let picker dropdowns escape the card once it's open (hidden is only needed for the collapse animation) */
+.bin-item--expanded,
+.bin-item--expanded .bin-item-body-inner {
+  overflow: visible;
+}
+
+.bin-item-summary {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.bin-preview {
+  margin-top: 16px;
+  border: 0.5px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  font-family: var(--font-mono);
+}
+
+.bin-preview-heading {
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  color: var(--text-primary);
+  border-bottom: 0.5px solid var(--border-subtle);
+}
+
+.bin-preview-empty {
+  padding: 12px 16px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.bin-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--border-subtle);
+}
+
+.bin-preview-row:last-child { border-bottom: none; }
+
+.bin-preview-date {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 64px;
+  line-height: 1.2;
+}
+
+.bin-preview-weekday {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.bin-preview-day {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.bin-preview-bins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Calendar popup (DatePicker) */
+.datepicker {
+  width: 260px;
+  padding: 10px;
+  background: var(--bg-elevated);
+  border: 0.5px solid var(--border-default);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.datepicker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.datepicker-title {
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.datepicker-nav {
+  min-width: 36px;
+  min-height: 36px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.datepicker-nav:hover { color: var(--accent); background: var(--border-subtle); }
+
+.datepicker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.datepicker-weekday {
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  padding: 4px 0;
+}
+
+.datepicker-day {
+  aspect-ratio: 1;
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.datepicker-day:hover { background: var(--border-subtle); }
+.datepicker-day--today { border-color: var(--border-default); }
+
+.datepicker-day--marked {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-color: var(--accent);
+  font-weight: 600;
 }
 
 .bin-item .settings-row:last-child {
@@ -5276,6 +5503,13 @@ body {
   background: var(--bg-overlay); backdrop-filter: blur(4px);
 }
 .pets-backdrop--top { z-index: 210; }
+.pets-files { display: flex; flex-wrap: wrap; gap: 10px; }
+.pets-file { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pets-file-thumb { width: 72px; height: 72px; padding: 0; border: 1px solid var(--border-default); border-radius: 6px; overflow: hidden; background: var(--bg-elevated); cursor: pointer; }
+.pets-file-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pets-file-remove { position: absolute; top: -10px; right: -12px; }
+.pets-viewer { z-index: 220; align-items: center; justify-content: center; cursor: zoom-out; }
+.pets-viewer img { max-width: 94%; max-height: 94%; object-fit: contain; border-radius: 6px; }
 .pets-modal {
   width: 100%; max-width: 520px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;
   background: var(--bg-elevated); border: 0.5px solid var(--border-default); border-radius: 10px;

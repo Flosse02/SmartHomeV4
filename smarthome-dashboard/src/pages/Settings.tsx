@@ -10,22 +10,19 @@ import GoogleAuthButton from '@/components/form/GoogleAuthButton';
 import { formatTimezone } from '@/lib/utils/FormatTimeZone';
 import { ToggleSwitch } from '@/components/form/ToggleSwitch';
 import { StyledButton } from '@/components/form/styledButton';
+import { useConfig } from '@/hooks/useConfig';
 import { SmartAreaTab, TABS } from '@/components/SmartArea';
 import { MultiSelectPicker } from '@/components/form/multiSelectPicker';
+import { DatePicker } from '@/components/form/DatePicker';
+import { type Bin, BIN_TYPES, binColor, binLabel, binsOn, isCollectionDay, nextCollectionDates, toISODate } from '@/lib/bins';
 
 type Theme = 'Light' | 'Dark' | 'Auto';
 
-interface Bin {
-  id: string;
-  type: string;
-  customName: string;
-  day: number;
-  frequency: string;
-}
 
 export default function Settings() {
   const { theme, setTheme: setThemeContext, resolvedTheme } = useTheme();
   
+  const config = useConfig();
   const [layout,         setLayout]         = useState('Default');
   const [mainPage,       setMainPage]       = useState('Pictures');
   const [availablePages, setAvailablePages] = useState<string[]>(TABS);
@@ -149,13 +146,16 @@ export default function Settings() {
     { value: 'mph', label: 'mph' },
   ];
 
-  const binTypeOptions = [
-    { value: 'general', label: 'General Waste' },
-    { value: 'recycling', label: 'Recycling' },
-    { value: 'organic', label: 'Organic / Green' },
-    { value: 'glass', label: 'Glass' },
-    { value: 'other', label: 'Other' },
+  const binTypeOptions = BIN_TYPES.map(({ value, label }) => ({ value, label }));
+
+  const weekOfMonthOptions = [
+    { value: '1', label: '1st' },
+    { value: '2', label: '2nd' },
+    { value: '3', label: '3rd' },
+    { value: '4', label: '4th' },
+    { value: '-1', label: 'Last' },
   ];
+
   
   const dayOptions = [
     { value: '0', label: 'Sunday' },
@@ -189,6 +189,27 @@ export default function Settings() {
     };
   }
 
+  const binSummary = (bin: Bin) => {
+    const day = dayOptions[Number(bin.day)]?.label.slice(0, 3) ?? '';
+    const next = nextCollectionDates(bin, new Date(), 1)[0];
+    const nextStr = next ? ` · next ${next.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : '';
+    const freq = bin.frequency === 'fortnightly' ? 'fortnightly' : bin.frequency === 'monthly' ? 'monthly' : 'weekly';
+    return `${day} ${freq}${nextStr}`;
+  };
+
+  // Bin days in the next 2 weeks from the (unsaved) form state, so alternating weeks can be checked before saving
+  const upcomingBinDays = () => {
+    const out: { date: Date; due: Bin[] }[] = [];
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    for (let i = 0; i < 14; i++) {
+      const due = binsOn(bins, d);
+      if (due.length) out.push({ date: new Date(d), due });
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
+  };
+
   const addBin = () => {
     const newBin = makeDefaultBin();
     setBins([...bins, newBin]);
@@ -206,10 +227,13 @@ export default function Settings() {
     setDirty(true);
   };
 
-  const updateBinField = (id: string, field: keyof Bin, value: string | number) => {
-    setBins(bins.map(bin => (bin.id === id ? { ...bin, [field]: value } : bin)));
+  const updateBin = (id: string, patch: Partial<Bin>) => {
+    setBins(prev => prev.map(bin => (bin.id === id ? { ...bin, ...patch } : bin)));
     setDirty(true);
   };
+
+  const updateBinField = (id: string, field: keyof Bin, value: string | number) =>
+    updateBin(id, { [field]: value });
 
   const toggleBin = (id: string) => {
     setExpandedBins(prev => {
@@ -219,10 +243,6 @@ export default function Settings() {
     });
   };
 
-  const getBinLabel = (bin: Bin) => {
-    if (bin.type === 'other') return bin.customName.trim() || 'Other';
-    return binTypeOptions.find(o => o.value === bin.type)?.label ?? 'Bin';
-  };
 
   const handleDedupe = async () => {
     const confirmed = window.confirm(
@@ -388,7 +408,9 @@ export default function Settings() {
                   aria-expanded={isExpanded}
                 >
                   <span className={`bin-item-chevron ${isExpanded ? 'bin-item-chevron--open' : ''}`}>▸</span>
-                  <span className="bin-item-title">{getBinLabel(bin)}</span>
+                  <span className="cal-bin-dot" style={{ background: binColor(bin) }} />
+                  <span className="bin-item-title">{binLabel(bin)}</span>
+                  <span className="bin-item-summary">{binSummary(bin)}</span>
                   {bins.length > 1 && (
                     <span
                       role="button"
@@ -452,9 +474,6 @@ export default function Settings() {
                     <div className="settings-row">
                       <div className="settings-label-wrapper">
                         <span className="settings-label">Frequency</span>
-                        {bin.frequency === 'fortnightly' && (
-                          <span className="settings-hint">Based on this week vs. next</span>
-                        )}
                       </div>
                       <div className="settings-right bin-picker-wrap">
                         <Picker
@@ -465,6 +484,43 @@ export default function Settings() {
                         />
                       </div>
                     </div>
+
+                    {bin.frequency === 'fortnightly' && (
+                      <div className="settings-row">
+                        <div className="settings-label-wrapper">
+                          <span className="settings-label">Collected</span>
+                          <span className="settings-hint">Tap any date this bin goes out</span>
+                        </div>
+                        <div className="settings-right bin-picker-wrap">
+                          <DatePicker
+                            className="bin-picker"
+                            value={toISODate(nextCollectionDates(bin, new Date(), 1)[0] ?? new Date())}
+                            isMarked={(d) => isCollectionDay(bin, d)}
+                            onChange={(iso) => {
+                              const [y, m, d] = iso.split('-').map(Number);
+                              updateBin(bin.id, { anchorDate: iso, day: new Date(y, m - 1, d).getDay() });
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {bin.frequency === 'monthly' && (
+                      <div className="settings-row">
+                        <div className="settings-label-wrapper">
+                          <span className="settings-label">Week of month</span>
+                          <span className="settings-hint">e.g. 1st {dayOptions[Number(bin.day)]?.label}</span>
+                        </div>
+                        <div className="settings-right bin-picker-wrap">
+                          <Picker
+                            className="bin-picker"
+                            value={String(bin.weekOfMonth ?? 1)}
+                            options={weekOfMonthOptions}
+                            onChange={(v) => updateBinField(bin.id, 'weekOfMonth', Number(v))}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -475,6 +531,34 @@ export default function Settings() {
         <button type="button" className="add-bin-btn" onClick={addBin}>
           + Add bin
         </button>
+
+        {(() => { const upcoming = upcomingBinDays(); return (
+        <div className="bin-preview">
+          <div className="bin-preview-heading">Next 2 weeks</div>
+          {upcoming.length === 0 ? (
+            <div className="bin-preview-empty">No collections in the next 2 weeks</div>
+          ) : upcoming.map(({ date, due }) => (
+            <div key={date.toISOString()} className="bin-preview-row">
+              <div className="bin-preview-date">
+                <span className="bin-preview-weekday">
+                  {date.toLocaleDateString('en-AU', { weekday: 'short' })}
+                </span>
+                <span className="bin-preview-day">
+                  {date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}
+                </span>
+              </div>
+              <div className="bin-preview-bins">
+                {due.map(b => (
+                  <span key={b.id} className="cal-bin-chip">
+                    <span className="cal-bin-dot" style={{ background: binColor(b) }} />
+                    {binLabel(b)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        ); })()}
       </div>
 
       {/* Weather */}
@@ -570,9 +654,9 @@ export default function Settings() {
               placeholder="Open Home Assistant"
               primaryColour
               onPress={() => {
-                const haUrl = process.env.NEXT_PUBLIC_HA_URL;
+                const haUrl = config?.links.homeAssistant;
                 if (!haUrl) {
-                  alert('Home Assistant URL not configured — set NEXT_PUBLIC_HA_URL in .env.local');
+                  alert('Home Assistant URL not configured — set HA_URL in .env.local');
                   return;
                 }
                 window.open(haUrl, 'home-assistant', 'noopener,noreferrer');
@@ -590,9 +674,9 @@ export default function Settings() {
               placeholder="Open Radarr"
               primaryColour
               onPress={() => {
-                const radarrUrl = process.env.NEXT_PUBLIC_RADARR_URL;
+                const radarrUrl = config?.links.radarr;
                 if (!radarrUrl) {
-                  alert('Radarr URL not configured — set NEXT_PUBLIC_RADARR_URL in .env.local');
+                  alert('Radarr URL not configured — set RADARR_URL in .env.local');
                   return;
                 }
                 window.open(radarrUrl, 'radarr', 'noopener,noreferrer');
@@ -610,9 +694,9 @@ export default function Settings() {
               placeholder="Open Sonarr"
               primaryColour
               onPress={() => {
-                const sonarrUrl = process.env.NEXT_PUBLIC_SONARR_URL;
+                const sonarrUrl = config?.links.sonarr;
                 if (!sonarrUrl) {
-                  alert('Sonarr URL not configured — set NEXT_PUBLIC_SONARR_URL in .env.local');
+                  alert('Sonarr URL not configured — set SONARR_URL in .env.local');
                   return;
                 }
                 window.open(sonarrUrl, 'sonarr', 'noopener,noreferrer');

@@ -8,8 +8,6 @@ import { CastIcon, PlayIcon, PauseIcon, FastForwardIcon, FastRewindIcon, Shuffle
 import { Picker } from '@/components/form/picker';
 import * as mm from 'music-metadata-browser';
 
-const BASE    = process.env.NEXT_PUBLIC_JELLYFIN_URL     ?? '';
-const API_KEY = process.env.NEXT_PUBLIC_JELLYFIN_API_KEY ?? '';
 
 function formatTime(s: number) {
   if (!isFinite(s) || s < 0) return '--:--';
@@ -274,7 +272,7 @@ function BrowsePanel({ open, onClose, lib, queue }: {
   const addAlbumToQueue = async (item: JellyfinItem, e: React.MouseEvent, front = false) => {
     e.stopPropagation();
     if (item.Type === 'MusicAlbum') {
-      const res  = await fetch(`${BASE}/Items?ParentId=${item.Id}&IncludeItemTypes=Audio&Recursive=true&SortBy=IndexNumber&api_key=${API_KEY}`);
+      const res  = await fetch(`/api/jellyfin/items?ParentId=${encodeURIComponent(item.Id)}&IncludeItemTypes=Audio&Recursive=true&SortBy=IndexNumber`);
       const data = await res.json();
       front ? queue.addNext(data.Items ?? []) : queue.addManyToQueue(data.Items ?? []);
     } else {
@@ -448,7 +446,7 @@ export default function MusicPlayer({ devicesResult, controlsRef }: MusicPlayerP
       );
       tracks = [...first10WithTags, ...shuffleFirst.slice(SHUFFLE_AHEAD)];
     } else {
-      const res  = await fetch(`${BASE}/Items?IncludeItemTypes=Audio&Recursive=true&Limit=50&SortBy=Random&api_key=${API_KEY}`);
+      const res  = await fetch(`/api/jellyfin/items?IncludeItemTypes=Audio&Recursive=true&Limit=50&SortBy=Random`);
       const data = await res.json();
       tracks = (data.Items ?? []).sort(() => Math.random() - 0.5);
     }

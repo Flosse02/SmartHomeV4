@@ -52,6 +52,13 @@
       ],
       "careItemIds": [
         "88f9198b-7652-4f4f-8c9b-b9ffbd04ea3b"
+      ],
+      "attachments": [
+        {
+          "id": "mxa0lj5o-zmj0fbmx",
+          "url": "/api/pets/files/1ab3d321-e8bd-437c-8c00-b2bb292ad986.jpg",
+          "kind": "receipt"
+        }
       ]
     }
   ]

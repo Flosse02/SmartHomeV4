@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { env } from '@/lib/env';
 
-const BASE = process.env.NEXT_PUBLIC_RADARR_URL?.replace(/\/$/, '');
-const KEY  = process.env.NEXT_PUBLIC_RADARR_KEY;
+const BASE = env('RADARR_URL')?.replace(/\/$/, '');
+const KEY  = env('RADARR_KEY');
 
 const headers = () => ({ 'X-Api-Key': KEY!, 'Content-Type': 'application/json' });
 

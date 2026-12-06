@@ -4,7 +4,11 @@ import { NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { EMPTY_DB, LOG_TYPES, type Appointment, type CareItem, type LogType, type Pet, type PetsDb } from '@/lib/pets';
+import {
+  EMPTY_DB, LOG_TYPES, PET_FILE_URL,
+  type Appointment, type Attachment, type CareItem, type LogType, type Pet, type PetsDb,
+} from '@/lib/pets';
+import { PET_FILES_DIR } from '@/lib/petFiles';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,14 +22,24 @@ function locked<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function load(): Promise<PetsDb> {
+/** On disk the db also keeps `appliedOps`: ids of the latest phone actions, so a resend is ignored. */
+type StoredDb = PetsDb & { appliedOps?: string[] };
+const MAX_OPS = 1000;
+
+async function load(): Promise<StoredDb> {
   try {
     return { ...EMPTY_DB, ...JSON.parse(await fs.readFile(FILE, 'utf8')) };
   } catch {
     return structuredClone(EMPTY_DB);
   }
 }
-async function save(db: PetsDb) {
+/** What clients see: everything but the bookkeeping. */
+function publicDb(db: StoredDb): PetsDb {
+  const { appliedOps: _ops, ...rest } = db; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return rest;
+}
+
+async function save(db: StoredDb) {
   await fs.mkdir(path.dirname(FILE), { recursive: true });
   const tmp = `${FILE}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(db, null, 2));
@@ -66,10 +80,23 @@ function cleanPet(p: any): Pet {
     desexed: !!p.desexed,
     notes: str(p.notes, 1000),
     photo:
-      typeof p.photo === 'string' && p.photo.startsWith('data:image/') && p.photo.length < 400_000
+      typeof p.photo === 'string' &&
+      ((p.photo.startsWith('data:image/') && p.photo.length < 400_000) || PET_FILE_URL.test(p.photo))
         ? p.photo
         : undefined,
   };
+}
+
+/** Only files uploaded through /api/pets/files, at most 20 per entry. */
+function cleanAttachments(list: unknown): Attachment[] | undefined {
+  if (!Array.isArray(list)) return undefined;
+  const out: Attachment[] = [];
+  for (const a of list.slice(0, 20) as any[]) {
+    if (typeof a?.url !== 'string' || !PET_FILE_URL.test(a.url)) continue;
+    if (out.some(x => x.url === a.url)) continue;
+    out.push({ id: str(a.id, 64) ?? randomUUID(), url: a.url, kind: a.kind === 'receipt' ? 'receipt' : 'photo' });
+  }
+  return out.length ? out : undefined;
 }
 
 function cleanCare(c: any, db: PetsDb): CareItem {
@@ -105,6 +132,12 @@ function cleanAppt(a: any, db: PetsDb): Appointment {
     careItemId: db.careItems.some(c => c.id === a.careItemId) ? a.careItemId : undefined,
     remindDays: posInt(a.remindDays, 60),
   };
+}
+
+/** The phone picks ids for things it creates offline, so later queued actions can point at them. */
+function freshId(list: { id: string }[], wanted: unknown) {
+  const id = str(wanted, 64);
+  return id && !list.some(x => x.id === id) ? id : randomUUID();
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────
@@ -189,7 +222,7 @@ function logEntry(db: PetsDb, e: any) {
       Object.assign(existing, { intervalDays: every, lastDone: e.date, dueDate: undefined });
       careItemIds.push(existing.id);
     } else {
-      const id = randomUUID();
+      const id = freshId(db.careItems, t.id);
       db.careItems.push({ id, petId: e.petId, label, intervalDays: every, lastDone: e.date });
       careItemIds.push(id);
     }
@@ -200,7 +233,7 @@ function logEntry(db: PetsDb, e: any) {
   }
 
   db.log.push({
-    id: randomUUID(),
+    id: freshId(db.log, e.id),
     petId: e.petId,
     date: e.date,
     type,
@@ -209,12 +242,13 @@ function logEntry(db: PetsDb, e: any) {
     notes: str(e.notes, 1000),
     what: Array.from(new Set(what)),
     careItemIds: Array.from(new Set(careItemIds)),
+    attachments: cleanAttachments(e.attachments),
   });
 
   const next = e.nextAppointment;
   if (next && isDate(next.date)) {
     db.appointments.push(
-      cleanAppt({ petId: e.petId, type, date: next.date, time: next.time, provider: e.provider }, db),
+      cleanAppt({ id: freshId(db.appointments, next.id), petId: e.petId, type, date: next.date, time: next.time, provider: e.provider }, db),
     );
   }
 }
@@ -230,6 +264,7 @@ function updateLog(db: PetsDb, e: any) {
   entry.provider = str(e.provider, 100);
   entry.cost = typeof e.cost === 'number' && e.cost >= 0 && e.cost < 1e7 ? e.cost : undefined;
   entry.notes = str(e.notes, 1000);
+  if (Array.isArray(e.attachments)) entry.attachments = cleanAttachments(e.attachments);
   if (Array.isArray(e.what)) entry.what = e.what.map((w: unknown) => str(w, 80)).filter((w: string | undefined): w is string => !!w);
   if (oldDate !== e.date) {
     for (const id of entry.careItemIds) {
@@ -252,8 +287,36 @@ function deleteLog(db: PetsDb, id: unknown) {
   }
 }
 
+// ── Live sync + file cleanup ────────────────────────────────────────────────
+
+/** Every change goes to all clients on the shared socket (dashboard + phone), whole state at once. */
+function broadcast(db: PetsDb) {
+  const wss = (global as any).wss;
+  if (!wss) return;
+  const message = JSON.stringify({ type: 'pets_updated', db });
+  wss.clients.forEach((client: any) => {
+    if (client.readyState === 1) client.send(message); // 1 = OPEN
+  });
+}
+
+/** Uploaded files the db points at (pet photos and log attachments). */
+function fileRefs(db: PetsDb) {
+  const refs = new Set<string>();
+  for (const p of db.pets) if (p.photo && PET_FILE_URL.test(p.photo)) refs.add(path.basename(p.photo));
+  for (const l of db.log) for (const a of l.attachments ?? []) refs.add(path.basename(a.url));
+  return refs;
+}
+
+/** Delete files an action stopped pointing at (photo replaced, attachment removed, entry or pet deleted). */
+async function removeDropped(before: PetsDb, after: PetsDb) {
+  const keep = fileRefs(after);
+  for (const name of fileRefs(before)) {
+    if (!keep.has(name)) await fs.unlink(path.join(PET_FILES_DIR, name)).catch(() => undefined);
+  }
+}
+
 export async function GET() {
-  return NextResponse.json(await load());
+  return NextResponse.json(publicDb(await load()));
 }
 
 export async function POST(req: Request) {
@@ -263,14 +326,22 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
+  // The phone sends each action with an opId and resends it if the answer got lost (offline queue).
+  const opId = str(body?.opId, 64);
   try {
-    const db = await locked(async () => {
+    const { db, changed } = await locked(async () => {
       const db = await load();
+      if (opId && db.appliedOps?.includes(opId)) return { db, changed: false };
+      const before = structuredClone(db);
       apply(db, body); // throws before anything is written
+      if (opId) db.appliedOps = [...(db.appliedOps ?? []), opId].slice(-MAX_OPS);
       await save(db);
-      return db;
+      await removeDropped(before, db);
+      return { db, changed: true };
     });
-    return NextResponse.json(db);
+    const out = publicDb(db);
+    if (changed) broadcast(out);
+    return NextResponse.json(out);
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Failed' }, { status: 400 });
   }
