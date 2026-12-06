@@ -1,0 +1,144 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Repo layout
+
+This repo has no root-level `package.json` — the actual React Native app lives entirely in `mobileApp/`. Always `cd mobileApp` before running any npm/gradle command.
+
+SmartPan is the mobile client for a companion server (`SmartHomeV4`, a separate repo/local Pi server). This app talks to that server over HTTP + WebSocket for recipe and shopping-list storage/sync; it is not a standalone backend.
+
+Features at a glance: recipe CRUD (manual entry with camera/gallery photo, URL import, or an in-app browser), cooking mode with serving scaling, device-local favourites, a shopping list synced with the server's shopping note, an Android home-screen shopping-list widget, and `smartpan://` deep links.
+
+`package.json` also lists `axios`, `cheerio`, `express` and `cors`, but nothing under `src/` or `App.tsx` imports them (fetching uses the global `fetch`, HTML parsing is regex-based). They're leftovers, not runtime dependencies of the app.
+
+**Cross-repo contract:** the WebSocket endpoint (`${config.wsUrl}/api/recipes/ws`) and message types (`recipe_added`/`recipe_updated`/`recipe_deleted`, plus `shopping_note_updated` — see Shopping list sync below) are a contract shared with `SmartHomeV4/smarthome-dashboard`. Server side: `server.js` upgrades that one path to a raw `ws` `WebSocketServer` (everything else goes to the Next.js handler); `src/app/api/recipes/route.ts`'s `broadcast(type, payload)` fans a `{ type, ...payload }` JSON message out to every open client after each POST/PUT/DELETE. **Any change to the message shape or the `/api/recipes/ws` path must be made in both repos together.** Recipe ids are server-issued via `crypto.randomUUID()` in that same route file (POST handler) — genuinely globally unique, so the id-based WS dedup and the merge-by-id logic in `api.getRecipes()` rest on solid ground, not an assumption. The `/api/recipes/ws` path name predates the shopping-note feature and is misleading now — it's the one shared socket for the whole app, not recipes-only.
+
+REST endpoints the app depends on (all relative to the configured `baseUrl`, all via `api.ts`'s `req()`): `/api/recipes` (GET/POST/PUT/DELETE), `/api/recipes/images` (POST `{ data, mimeType }` → `{ url }`, a server-relative path the app prefixes with `baseUrl` — see Recipe photos below), and `/api/shopping-note` (GET/PUT). These are equally part of the cross-repo contract.
+
+## Commands
+
+Run from `mobileApp/`:
+
+```bash
+npm install                 # install deps
+npm start                   # start Metro bundler
+npm run android              # build & run on Android (requires Metro running, or use androidRelease below)
+npm run ios                  # build & run on iOS
+npm run lint                  # eslint .
+npm test                      # jest (single test: npx jest path/to/file -t "test name")
+npm run build                 # cd android && ./gradlew assembleRelease
+npm run androidRelease        # bundles JS into the APK assets and installs a release build via adb (no Metro needed)
+```
+
+There is one test file today (`__tests__/App.test.tsx`), using `react-test-renderer` via the `@react-native/jest-preset` — this is the default RN template smoke test, not coverage of app logic.
+
+**Manual verification checklist** (no automated coverage exists for any of these):
+- Import: test against one site that embeds `application/ld+json` Recipe schema directly (most WordPress recipe plugins — Tasty Recipes, WP Recipe Maker — do this; `scrapeNotesFromHtml`'s container patterns are literally named after them) to exercise the primary path, and one site that doesn't, to confirm the Spoonacular fallback (`ENV.API_KEY`) still fires correctly.
+- Sync: put the phone in airplane mode, save a new recipe (confirm it appears with a `temp-` id), reconnect, and confirm `pushUnsyncedRecipes()` swaps it for a real server id on the next WS `onopen`. Separately, edit an existing recipe while offline and confirm the edit both survives reconnect and actually reaches the server (`pushPendingEdits()` — see Offline-first recipe sync below), not just preserved on-device.
+- Photos: attach a camera/gallery photo while offline, then reconnect. Confirm `recipe.image` changes from a `data:` URI to a server URL (see Recipe photos below).
+- Widget (Android): tick an item on the widget and confirm the change shows in the app and on the server. Add an item in the app and confirm the widget redraws. Confirm that tapping the widget body opens the Shopping List tab.
+
+**Build environment:**
+- Node: `package.json` pins `engines.node >= 22.11.0`. No `.nvmrc`/`.tool-versions` in the repo.
+- Android: `android/build.gradle` pins `compileSdkVersion`/`targetSdkVersion` 36, `buildToolsVersion` 36.0.0, `ndkVersion` 27.1.12297006, Kotlin 2.1.20; `android/gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.3.1. **JDK version is not pinned anywhere in the repo** — match whatever JDK the installed Gradle/AGP toolchain expects (check with `./gradlew -v` if a build fails on Java version).
+- iOS: `Gemfile` pins CocoaPods `>= 1.13` (excluding a few known-broken point releases) and Ruby `>= 2.6.10`. `pod install` (from `ios/`) is required before `npm run ios` / opening the Xcode project — it isn't currently listed in the Commands section above because CocoaPods/Xcode aren't installed in this environment to verify the exact invocation; add it once confirmed on a macOS box. No Xcode version is pinned in-repo.
+- Release signing (`npm run build` / `androidRelease`): `android/app/build.gradle`'s `release` buildType now signs with `signingConfigs.release`, loaded from `android/keystore.properties` (gitignored, alongside the generated `android/app/release.keystore` — both excluded via `.gitignore`, same as the pre-existing `*.keystore` / `!debug.keystore` pair). If `keystore.properties` doesn't exist, `signingConfigs.release` is never defined and referencing it in `buildTypes.release` fails the Gradle build loudly — intentional, so a missing keystore can't silently fall back to the public `debug.keystore` credentials (`androiddebugkey`/`android`/`android`) the way it used to. **The keystore file and its passwords exist only on the machine that generated them — back them up somewhere durable (password manager, encrypted drive).** Losing them means any future release build can never be signed to match a previously-distributed APK again.
+  - **Corollary:** installing a release APK signed with a *new* keystore over an existing install (debug, or a previous release key) fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` — Android refuses cross-signature updates. Requires `adb uninstall com.smartpan` first. This wipes **all** `AsyncStorage` on the device, which is a bigger deal than it sounds: the Smarthome server IP/port (`ConfigContext`), favourite state (`recipePrefs.ts`), and the shopping list (`shoppingList.ts`) are all local-only and gone with it — recipes themselves are fine since they re-sync from the server. After this one-time reset, subsequent release installs share the same signature and update normally.
+- **Release builds default to blocking plaintext HTTP/WS — this breaks SmartPan, since it only ever talks to the Smarthome server over `http://`/`ws://`.** `@react-native/gradle-plugin` auto-injects `manifestPlaceholders["usesCleartextTraffic"]` as `"true"` for `debug` and `"false"` for `release` via a `finalizeDsl` hook — and that hook runs *after* anything set in `app/build.gradle`'s own `buildTypes` block, so overriding it there gets silently clobbered back. Fixed by removing the `${usesCleartextTraffic}` placeholder from `AndroidManifest.xml` entirely and hardcoding `android:usesCleartextTraffic="true"`, so the RN plugin's placeholder assignment has nothing left to target. This applies to *all* outgoing HTTP from the release build, not just the Smarthome server (e.g. recipe-import URL fetches to arbitrary sites) — acceptable here since debug builds already behaved this way and the server has no TLS story, but worth knowing if this app's scope ever changes. This went undetected for a while because day-to-day testing only ever used debug builds (which already allowed cleartext) — the first time a real `release`-buildType APK was actually installed and exercised against the network, it hit this immediately.
+
+## Environment / config
+
+- `src/constants/ENV.ts` pulls `API_KEY` and `BASE_URL` from `@env` (via `react-native-dotenv`, aliased in `tsconfig.json`), sourced from `mobileApp/.env`. `API_KEY` is the Spoonacular API key used as the recipe-import fallback (see below).
+- `src/constants/IS_DEV.ts` is a hand-toggled `true/false` flag (not derived from `__DEV__`) that switches `ENV.DASHBOARD_URL` between localhost and the deployed dashboard. It is currently `true`. **At the moment nothing reads `ENV.DASHBOARD_URL`**, so the flag has no runtime effect. If code starts using `DASHBOARD_URL`, setting the flag correctly before a release build becomes a manual step that nothing in the build catches. The header's "DEV MODE" badge (`src/util/header.tsx`) does **not** use this flag: it keys off RN's `__DEV__`, so it shows up in debug builds automatically.
+- The Smarthome server address (IP/port) is a *separate*, user-configurable runtime setting — not a build-time env var. It's entered in the Settings screen, persisted to `AsyncStorage`, and drives both the REST base URL and the WebSocket URL. See Architecture below.
+- The live path for server config is `ConfigContext` + `src/config/apiConfig.ts`. (`src/config.ts` and `src/config/serverconfig.ts` were byte-for-byte duplicate dead code left over from before `ConfigContext` existed — deleted; nothing imported them.)
+
+## Architecture
+
+### Config flow (server IP/port)
+`ConfigContext` (`src/context/ConfigContext.tsx`) is the single source of truth for the Smarthome server address:
+- On mount it loads `smarthome_ip`/`smarthome_port` from `AsyncStorage` (defaulting to `192.168.1.100:3000`), builds `{ ip, port, baseUrl, wsUrl }`, and pushes `baseUrl` into the module-level mutable var in `src/config/apiConfig.ts` via `setApiBaseUrl`.
+- `api.ts`'s `req()` helper reads that var via `getApiBaseUrl()` on every call — this indirection (rather than reading Context directly) is what lets a plain async module like `api.ts` pick up server address changes made in the Settings screen without needing to be a hook.
+- `SocketContext` (`src/context/SocketContext.tsx`) depends on `config` from `ConfigContext` to open/reopen the one shared WebSocket at `${config.wsUrl}/api/recipes/ws`, so changing the IP/port in Settings tears down and reconnects the socket.
+
+### Shared WebSocket (`SocketContext`)
+There is exactly one WebSocket connection in the app, owned by `SocketContext` (`src/context/SocketContext.tsx`) — not one per feature. It handles the raw connect/reconnect (flat 3s retry on close) and exposes two primitives to consumers via `useSocket()`:
+- `subscribe(type, handler)` — registers a handler for one message `type` (matched against the parsed JSON's `type` field) and returns an unsubscribe function.
+- `onConnect(handler)` — registers a handler that fires every time the socket (re)connects, i.e. "pull anything I missed" — used by both `RecipesContext` (`pushUnsyncedRecipes`/`pushPendingEdits`/`getRecipes`) and `ShoppingListContext` (`shoppingList.sync()`).
+
+`RecipesContext` and `ShoppingListContext` are both consumers, not owners, of this connection — adding a third live-updating feature should subscribe to the existing socket rather than opening a new one.
+
+### Offline-first recipe sync (the tricky part)
+`RecipesContext` (`src/context/RecipesContext.tsx`) + `api.ts` + `localStore.ts` implement optimistic, offline-tolerant CRUD with a WebSocket live-update channel on top. The load-bearing invariant: **`temp-<timestamp>` id prefix is the only signal for "created offline, not yet synced to server."**
+- `save()` writes a `temp-` id recipe to state + local cache immediately, then fires the real POST in the background and swaps the temp record for the server-issued one on success.
+- `api.getRecipes()` merges server + local cache by id, keeping `temp-` records unconditionally (they haven't reached the server yet) but dropping any *non*-temp local record that's missing from the server response (it was deleted server-side, e.g. by dedupe) — see the comment in `api.ts` for why a looser "source" flag was tried and abandoned.
+- `api.pushUnsyncedRecipes()` (called on every WebSocket reconnect) scans local storage for lingering `temp-` records and retries POSTing them.
+- `localStore.saveAll(list, overwrite)`: `overwrite=true` replaces the cache wholesale (used after a merge you've already computed authoritatively, e.g. `getRecipes()`, `dedupeRecipes()`); the default union mode is only safe for add/update/remove, which already reconstruct the full list from `getAll()` first. Using the wrong mode will resurrect deleted/deduped recipes.
+- WebSocket message dedup (`recipe_added`/`recipe_updated`/`recipe_deleted`) is id-based, relying on server-issued ids being globally consistent across phone/dashboard/broadcast.
+
+**Retry behaviour:** `pushUnsyncedRecipes()` retries per-`temp-`-record with exponential backoff (`RETRY_BASE_DELAY_MS`/`RETRY_MAX_DELAY_MS` in `api.ts`, capped at 5 min) tracked via `syncAttempts`/`nextRetryAt` fields stored on the local cache entry — it no longer re-POSTs every unsynced record on every WS `onopen` (that event, gated by the flat 3s reconnect timer in `SocketContext`, still fires that often, but records skip the attempt until their own backoff window elapses). There's intentionally no attempt cap — these are real unsynced recipes, and giving up would be data loss, not just a skipped retry. Recipe cards (`homeScreen.tsx`'s own cards, the shared `util/recipeCard.tsx` used by the Recipes/Favourites grids, and `recipeDetailScreen.tsx`) show a "Pending sync" badge for any recipe whose id still has the `temp-` prefix.
+
+**Conflict resolution — fixed for the common case.** New recipes are conflict-safe (`temp-` ids never collide, and `api.getRecipes()`'s merge keeps them unconditionally until synced). Edits used to be lost outright: `AddRecipeScreen`'s edit path calls `update({ ...editingRecipe, ...payload })`, and `payload` never set `updatedAt`, so a PUT that failed offline left the edit under its *pre-edit* timestamp with no `temp-`-style marker — the next `getRecipes()` merge (`remoteTime >= localTime`) would then pick the untouched server copy and silently discard the edit. Two-part fix: (1) `api.updateRecipe` bumps `updatedAt` to `now()` locally *before* the PUT, so a failed PUT still leaves the edit with a newer timestamp than the server's stale copy, and the merge picks the edit instead; (2) a failed PUT also sets `editPending: true` on the local record, and `api.pushPendingEdits()` (called alongside `pushUnsyncedRecipes()` on every WS reconnect) retries it with the same per-record exponential backoff (`editSyncAttempts`/`editNextRetryAt`, mirroring `syncAttempts`/`nextRetryAt` for creates) until it actually reaches the server — extending the `temp-`-style unsynced-queue pattern to updates, since a real (non-temp) server id can't reuse the `temp-` prefix trick. The "Pending sync" badge covers both cases (`recipe.id.startsWith('temp-') || recipe.editPending`). Genuinely conflicting edits (both the phone and the dashboard editing the same recipe while the phone was offline) still resolve by whichever `updatedAt` is newer, same as before — that's a real last-writer-wins tradeoff, not a bug, and out of scope here.
+
+### Shopping list sync
+`shoppingList.ts` + `ShoppingListContext` (`src/context/ShoppingListContext.tsx`) implement a single-record (not per-item) sync of the shopping list against the server's shopping-note feature: `GET`/`PUT` `${config.baseUrl}/api/shopping-note`, body/response `{ items: ShoppingListItem[], updatedAt }`, plus a `shopping_note_updated` broadcast (`{ type, note: { items, updatedAt } }`) on the shared socket (see `SocketContext` above) whenever the note changes elsewhere (dashboard, another device).
+- **The whole note is replaced on every PUT** — there's no server-side diffing, so every write sends the complete current `items` array, never a partial patch. `shoppingList.ts`'s `writeAll()` is the single funnel for this: it writes the local AsyncStorage cache (now shaped `{ items, updatedAt }`, not a bare array — old bare-array storage is treated as `updatedAt` epoch, i.e. "never synced") and then fires the PUT in the background (best-effort; a failed PUT just leaves the change local until the next successful sync, there's no retry queue for this yet, unlike the recipe edit-retry described above).
+- **Conflict rule:** `shoppingList.sync()` (called on mount and on every socket reconnect) compares local vs. server `updatedAt` and the newer one wins wholesale — same last-writer-wins rule as recipe edit conflicts, just applied to one record instead of many. A local edit made offline has a newer local timestamp and gets pushed; a change made elsewhere while the phone was offline has a newer server timestamp and gets adopted (via `applyRemote`, which writes locally without re-PUTing).
+- The Android home-screen widget (`shoppingListWidgetTask.ts`) writes straight to the local cache through the same `shoppingList.ts` mutators (headless, no React tree, so it can't use the context) — those writes still funnel through `writeAll()` and so still attempt the server PUT. `ShoppingListContext` separately refreshes from the local cache on every `AppState` transition to `active`, since a widget-driven change made while backgrounded has no other way to reach the mounted screen.
+- `shoppingList.addIngredients(ingredients, recipeTitle)` (used by the "add to shopping list" picker on a recipe) merges into an existing **unchecked** line when the cleaned name and normalised unit match: it sums the amounts, or sets the amount to `null` if either side has none, and records every source recipe in `recipeTitles`. A checked line is never merged into. If the only match is checked, the ingredient gets a new line, so the user's tick isn't silently undone.
+- Every `writeAll()` also calls `pushShoppingListWidgetUpdate()` (`src/widgets/shoppingListWidgetSync.ts`) so the home-screen widget redraws immediately. The widget task passes `{ skipWidgetSync: true }` because it re-renders itself.
+- Every consumer (`shoppingListScreen.tsx`, `addShoppingListItemModal.tsx`, `shoppingListPickerModal.tsx`) reads/mutates through `useShoppingList()` rather than importing `shoppingList.ts` directly, so they all share one live-updating copy of the list fed by the socket — only the headless widget task talks to `shoppingList.ts` directly.
+
+### Recipe import / scraping (`api.importUrl`, in `api.ts`)
+Two-tier extraction when importing a recipe from a URL:
+1. Fetch the page HTML and look for a `<script type="application/ld+json">` block containing schema.org `Recipe` data (`extractJsonLdRecipe` / `findRecipeNode`) — this is the preferred path since it uses the site's own structured data.
+2. If no JSON-LD Recipe is found, fall back to the Spoonacular `recipes/extract` API (needs `ENV.API_KEY`).
+
+Both paths run instruction lines through `classifySteps()`, which splits them into cooking steps vs. "note"-like asides (make-ahead, storage, substitutions, etc.) using regex heuristics in `NOTE_PATTERNS`. Ingredient strings go through `parseIngredient`/`parseFraction` (in `api.ts`) and `normaliseUnit` (in `src/util/cleanIngridents.ts`, British spelling, and the filename has a typo) to split free text into `{ amount, unit, name }`, handling unicode fractions (½, ¼, …), "X and Y/Z" phrasing, and unit alias/pluralisation normalisation. `cleanIngridents.ts` is the shared ingredient-text helper module: `normaliseUnit`, `capitalise`, `cleanIngredientName`, `formatFraction`, and `scaleAmount` (used by cooking mode, recipe detail and the shopping-list picker for serving scaling). The importer, the shopping list and the widget all use it.
+
+**Entry points into `importUrl`:** `addRecipeScreen.tsx` has a plain "Import URL" mode and an in-app browser mode (`src/util/recipeBrowser.tsx`, a `react-native-webview` with back/forward/reload/address bar). The browser's "Add to Recipes" runs `importUrl` on the page that's currently loaded. It lands on and searches with DuckDuckGo, not Google, because Google blocks WebView traffic on its search results. This importer is a known-buggy area (see README's "Future Improvements" — inconsistencies still exist here), so changes should be checked against a few real recipe sites, not just one.
+
+### Recipe photos
+`addRecipeScreen.tsx` uses `react-native-image-picker` (`launchCamera`/`launchImageLibrary`) and stores the picked photo on the form as a `data:<mime>;base64,…` URI. In `api.ts`, `resolveImage()` uploads any `data:` image to `POST /api/recipes/images` and swaps in the absolute URL (`baseUrl` + returned path) before the recipe is sent. **`recipe.image` is expected to be a fully-qualified URL once synced**, which matches what the import paths produce. `resolveImage()` never throws. If the upload fails (offline), it leaves the `data:` URI in place, since that still renders locally. Every write and retry path (`saveRecipe`, `updateRecipe`, `pushUnsyncedRecipes`, `pushPendingEdits`) calls it again, so the upload rides along with the existing recipe retry queues.
+
+### Favourites (device-local)
+Favourite state lives only on the device, in `src/recipePrefs.ts` (`AsyncStorage` key `recipe_prefs`, keyed by recipe id). The server has no concept of it. `RecipesContext` merges it into each recipe as `recipe.favourite` and exposes `toggleFavourite(id)`. It's never sent in PUT bodies. When `save()` swaps a `temp-` id for the server id, `recipePrefs.rekey(oldId, newId)` carries the favourite across, so favouriting a not-yet-synced recipe isn't lost. `favouritesScreen.tsx` is just `recipes.filter(r => r.favourite)` passed to the shared `RecipeGrid`.
+
+### Android home-screen widget + deep links
+- Built on `react-native-android-widget`. `index.js` registers `shoppingListWidgetTaskHandler` (`src/widgets/shoppingListWidgetTask.ts`) alongside the app. The widget UI is `src/widgets/ShoppingListWidget.tsx`. Native side: `android/app/src/main/java/com/smartpan/ShoppingListWidgetProvider.kt`, a `<receiver>` in `AndroidManifest.xml`, and `res/xml/shopping_list_widget_info.xml`.
+- **`SHOPPING_LIST_WIDGET_NAME` (`'ShoppingListWidgetProvider'`) must equal the Kotlin receiver's simple class name.** The library derives the widget name from `getClass().getSimpleName()`, so renaming either side breaks updates.
+- Tapping an item fires `TOGGLE_ITEM`, which runs headless (`shoppingList.toggleChecked`, so it still PUTs to the server). Tapping the widget body opens `smartpan://shopping-list`.
+- `shoppingListWidgetSync.ts` has its own copy of the theme-mode resolution (`resolveColours()`, reading `smartpan_theme_mode` from AsyncStorage), because it runs without a React tree and can't call `useTheme()`. Keep it in step with `Themecontext.tsx` if theme storage changes.
+- `shoppingListWidgetSync.ts` imports `ShoppingListItem` with `import type` on purpose. A value import of `shoppingList.ts` would create a circular require, because `shoppingList.ts` imports from that file.
+- Deep links: `App.tsx`'s `linking` config maps `smartpan://home|recipes|favourites|shopping-list|settings|recipe-detail|cooking-mode|add-recipe`. The `smartpan` scheme intent-filter lives in `AndroidManifest.xml`.
+
+### Alerts
+Don't use RN's `Alert.alert`. Use `alert(title, message?, buttons?)` from `src/util/alertStore.ts`, which renders a themed modal through `<AlertHost />`, mounted once in `App.tsx`. It uses the same module-level-listener indirection as `apiConfig.ts`, so non-component code can call it. If it's called before `AlertHost` mounts, it only logs a warning.
+
+### Theming
+`ThemeProvider` (`src/theme/Themecontext.tsx`) resolves `system | light | dark` mode (persisted in `AsyncStorage`) against `useColorScheme()` and exposes a `colours` object (`src/theme/theme.ts`) that every screen consumes via `useTheme()`. Screens define their `StyleSheet` as a function of `colours` (pattern: `const s = createStyles(colours)` called inside the component) rather than static stylesheets, since colors are only known at render time.
+
+### Navigation
+`App.tsx` sets up a stack navigator with four screens: `Main`, `RecipeDetail`, `CookingMode` and `AddRecipe`. Nested under `Main` is a bottom-tab navigator with five tabs: `ROUTES.HOME` (`'Home Screen'`), `ROUTES.RECIPES` (`'Recipes'`), `ROUTES.FAVOURITES` (`'Favourites'`), `ROUTES.SHOPPING_LIST` (`'Shopping List'`) and `ROUTES.SETTINGS` (`'Settings Screen'`). Each tab's display label comes from `options.title`, not the route name. Tab icons come from `util/getBottomTabsIcon.tsx`, keyed by route name. Route name constants live in `src/constants/routes.ts` (`ROUTES`).
+
+- **Recipes and Favourites share one component:** both tabs are thin wrappers around `src/util/recipeGrid.tsx`'s `RecipeGrid`. It provides the search bar (matching name, ingredient or tag), the category chips (`src/constants/categories.ts`, matched against `recipe.tags`), and the card grid.
+- `homeScreen.tsx`'s search bar navigates to `ROUTES.RECIPES` with `{ query }`. `RecipeListScreen` passes `route.params?.query` into `RecipeGrid` as `initialQuery`. `RecipeGrid` seeds its state from it and re-applies it in a `useEffect` when it changes.
+- Settings (`settingsScreen.tsx`) holds the server IP/port, the theme mode, "Clean up duplicates" (`dedupe()` → `api.dedupeRecipes()`) and "Delete all recipes on this phone" (`resetLocal()`).
+
+**Use `ROUTES` for navigation code.** Every `navigate()` call in `src/` now uses `ROUTES`. However, `App.tsx` still registers the stack screens with string literals (`"Main"`, `"RecipeDetail"`, …), and nothing type-checks them against `ROUTES`. Three of them match (`RECIPE_DETAIL`, `ADD_RECIPE`, `COOKING_MODE`). **`ROUTES.MAIN` is `'Main Screen'`, but the stack screen is registered as `"Main"`**, and the deep-link config also uses `Main`. Nothing navigates to `ROUTES.MAIN` today, but a call to it would fail. Fix the constant or the registration before using it.
+
+### Provider nesting order
+`ThemeProvider` wraps everything (needed before first paint for `colours`); inside it, `ConfigProvider` wraps `SocketProvider` (the socket's connect effect depends on `config`), which wraps `RecipesProvider`, which wraps `ShoppingListProvider` (both depend on `useSocket()`). Inside those come `SafeAreaProvider`, then `SafeAreaView`, then `NavigationContainer` (with the `linking` config), with `<AlertHost />` mounted as a sibling after the navigator. All screens are therefore inside every provider. The headless widget task runs outside this tree entirely.
+
+---
+
+## Known risks / proposed follow-ups — resolved 2026-07-17
+
+The five issues below were found auditing this file against the actual code and have since been fixed. Kept here as a record of what changed and what's still intentionally incomplete — read this before assuming any of these are still open.
+
+1. **Offline edits silently lost — fixed.** `api.updateRecipe` bumps `updatedAt` to `now()` locally before attempting the PUT, so a failed offline edit keeps a newer timestamp than the stale server copy and wins the `getRecipes()` merge instead of being discarded, and `api.pushPendingEdits()` retries the PUT (with backoff) on every WS reconnect until it actually reaches the server. See the "Conflict resolution" note above.
+2. **Release signing — fixed.** A real release keystore was generated (`android/app/release.keystore`, gitignored) with credentials in `android/keystore.properties` (also gitignored). `android/app/build.gradle`'s `release` buildType now signs with `signingConfigs.release` loaded from that file; if the file is missing, the build fails loudly instead of falling back to the debug keystore. **The keystore and its passwords exist only locally — back them up**, since losing them makes future releases unable to update any APK signed with this key.
+3. **Dead navigation target — fixed.** `homeScreen.tsx` now navigates to `ROUTES.RECIPES` with `{ query }`; `RecipeListScreen` reads `route.params.query` to seed its search filter.
+4. **Unbounded, silent retry — fixed.** `pushUnsyncedRecipes()` now backs off exponentially per-record (capped at 5 min) instead of retrying every unsynced recipe on every WS reconnect, and recipe cards show a "Pending sync" badge for `temp-` id recipes.
+5. **Two dead files — deleted.** `src/config.ts` and `src/config/serverconfig.ts` removed; nothing imported them.
