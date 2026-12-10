@@ -52,3 +52,6 @@ data/shopping-note.json
 # Google account tokens for the calendar (lib/googleAccount.ts)
 data/google-account.json
 data/google-account.json.tmp
+
+# Uploaded pet photos/receipts (real data)
+data/pet-files/
