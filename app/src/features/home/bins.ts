@@ -1,7 +1,7 @@
 // Bin collection days for the Home card. The schedule lives in the dashboard's
 // settings (`bins`, edited on its Settings tab); collection dates are worked
 // out here. The date rules mirror SmartHomeV4's
-// smarthome-dashboard/src/lib/bins.ts so the phone, the calendar and the sleep
+// Website/src/lib/bins.ts so the phone, the calendar and the sleep
 // screen agree on which week is a recycling week. Change both together.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';

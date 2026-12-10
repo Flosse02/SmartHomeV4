@@ -1,4 +1,4 @@
-// Recipe shape shared with the dashboard (smarthome-dashboard/src/app/types/recipe.ts)
+// Recipe shape shared with the dashboard (Website/src/app/types/recipe.ts)
 // and the WebSocket contract (recipe_added / recipe_updated / recipe_deleted).
 
 export interface Ingredient {

@@ -1,5 +1,5 @@
 // Pets types and date/status helpers. Mirrors SmartHomeV4's
-// smarthome-dashboard/src/lib/pets.ts so due dates and overdue status come out
+// Website/src/lib/pets.ts so due dates and overdue status come out
 // identical on the phone and the kitchen screen. Change both together.
 // (Only difference: STATUS_COLOR is a theme key here, not a CSS variable.)
 

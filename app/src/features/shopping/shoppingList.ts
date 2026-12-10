@@ -1,7 +1,7 @@
 // Shopping list, ported from SmartPan's shoppingList.ts. Plain module (no React)
 // so the home-screen widget task (widget/widgetTask.ts) can use it too.
 //
-// Sync contract with the dashboard (smarthome-dashboard/src/app/api/shopping-note):
+// Sync contract with the dashboard (Website/src/app/api/shopping-note):
 // - One record, { items, updatedAt }. Every PUT sends the WHOLE list.
 // - Broadcast on change: { type: 'shopping_note_updated', note: { items, updatedAt } }.
 // - Conflicts: whichever side has the newer updatedAt wins, wholesale.

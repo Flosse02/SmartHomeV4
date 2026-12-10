@@ -1,4 +1,4 @@
-cd smarthome-dashboard
+cd Website
 npm i
 # Open the dashboard by the machine's LAN address, not localhost (CLAUDE.md "Network scope").
 # Google sign-in for the calendar still happens at http://localhost:3000/signin (popup).

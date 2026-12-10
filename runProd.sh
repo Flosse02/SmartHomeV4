@@ -1,4 +1,4 @@
-cd smarthome-dashboard
+cd Website
 npm i
 npm run build || exit 1
 # Open the dashboard by the machine's LAN address, not localhost (CLAUDE.md "Network scope").

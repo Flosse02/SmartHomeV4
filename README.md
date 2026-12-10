@@ -3,6 +3,12 @@
 
 This is being created to work on a raspberry pi, my current setup has a raspberry pi connected to a touchscreen screen.
 
+## Repo layout
+- [`Website/`](Website) — the dashboard (Next.js) that runs on the Pi. It is also the server the phone app talks to.
+- [`app/`](app) — the SmartHomeApp phone app (Expo / React Native, Android). Recipes, shopping list and notes, pets, Home Assistant controls and a shopping widget, all synced live with the dashboard over the home Wi-Fi.
+
+Start the dashboard with `sh runDev.sh` or `sh runProd.sh` from the repo root. For the app, run `npx expo start` from `app/`.
+
 ## Current Features
 - Split Screen made in a 9:16 ratio.
 - Dark and light themes.
@@ -24,7 +30,7 @@ This is being created to work on a raspberry pi, my current setup has a raspberr
     - Clock Tab - Tab that uses clock and also has timers, alarms and stopwatch.
     - Monitor Tab - Monitors the device that it is run on and the jellyfin server.
     - Jellyfin Tab - Info about jellyfin server including continue watching, recently added and allows to search and download movies, tvs and animes.
-    - Recipes Tab - Tab used to store, add and cook using recipes. Syncs live with my [SmartPan](https://github.com/Flosse02/SmartPan) android app over websocket, no manual refresh needed. Includes buttons to remove duplicate recipes and to wipe all server-synced recipes.
+    - Recipes Tab - Tab used to store, add and cook using recipes. Syncs live with the phone app in [`app/`](app) over websocket, no manual refresh needed. Includes buttons to remove duplicate recipes and to wipe all server-synced recipes.
     - Settings Tab - Can control mutiple settings like locations and time related stuff.
 
 ### To be added

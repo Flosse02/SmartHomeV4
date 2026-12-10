@@ -1,5 +1,5 @@
 // Sticky notes, shared with the kitchen screen's Notes tab. Mirrors SmartHomeV4's
-// smarthome-dashboard/src/lib/notes.ts; change both together. Colours match the
+// Website/src/lib/notes.ts; change both together. Colours match the
 // dashboard's sticky notes (src/pages/Notes.tsx COLORS).
 
 export const NOTE_COLORS = {

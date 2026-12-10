@@ -1,4 +1,4 @@
-// Mirrors SmartHomeV4's smarthome-dashboard/src/lib/haTypes.ts: what the
+// Mirrors SmartHomeV4's Website/src/lib/haTypes.ts: what the
 // dashboard's server-side Home Assistant bridge sends. Change both together.
 // Compact on purpose: no raw attributes, and never a URL carrying an HA token.
 

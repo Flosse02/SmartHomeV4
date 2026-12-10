@@ -1,4 +1,4 @@
-// Mirrors the CSS variables in SmartHomeV4's smarthome-dashboard/src/app/globals.css
+// Mirrors the CSS variables in SmartHomeV4's Website/src/app/globals.css
 // (`:root` = dark, `[data-theme="light"]` = light) so the phone and the kitchen
 // screen read as one system. Change them there and here together.
 

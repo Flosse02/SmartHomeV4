@@ -1,6 +1,6 @@
 // What a pets action will do, worked out on the phone so a change made offline
 // shows straight away. Mirrors `apply()` in SmartHomeV4's
-// smarthome-dashboard/src/app/api/pets/route.ts: change both together.
+// Website/src/app/api/pets/route.ts: change both together.
 //
 // It is only a preview: the dashboard stays the source of truth. When a queued
 // action reaches it, the dashboard's answer replaces this guess. So this keeps

@@ -4,11 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Next.js dashboard designed to run on a Raspberry Pi driving a touchscreen in portrait orientation (9:16 split screen). The actual app lives entirely in `smarthome-dashboard/`; the repo root just holds thin wrapper scripts.
+Two projects in one repo (merged 2026-12-10, both histories kept):
+- `Website/` — a Next.js dashboard designed to run on a Raspberry Pi driving a touchscreen in portrait orientation (9:16 split screen). It is also the server for the phone app. Most of this file is about it.
+- `app/` — SmartHomeApp, the Expo (React Native) phone app that talks to `Website/` over the LAN. See `app/AGENTS.md`; it has its own `package.json`, so run its commands from `app/`.
+
+The repo root just holds thin wrapper scripts for the dashboard.
 
 ## Commands
 
-All commands run from `smarthome-dashboard/` (the root `npm run dev`/`npm run prod` via `runDev.sh`/`runProd.sh` just `cd` in, `npm i`, open the browser, then delegate to these):
+All commands run from `Website/` (the root `npm run dev`/`npm run prod` via `runDev.sh`/`runProd.sh` just `cd` in, `npm i`, open the browser, then delegate to these):
 
 - `npm run dev` — start the dev server (`node server.js`, not `next dev` — see below)
 - `npm run build` — `next build`
@@ -17,7 +21,7 @@ All commands run from `smarthome-dashboard/` (the root `npm run dev`/`npm run pr
 
 There is no test suite in this repo and no documented verification process — treat the following as a recommended manual checklist, not an established convention: run `npm run dev` and exercise the changed feature in the browser at `http://localhost:3000`; for API route changes (recipes CRUD, settings) hit the route with `curl` directly; since there's no device-emulation preset checked into the repo, approximate the 9:16 portrait kiosk layout by narrowing the devtools viewport rather than relying on a documented tool.
 
-Local config required before running: copy `example.env.local` to `.env.local` (Google OAuth client id/secret for calendar, Jellyfin URL/API key, Home Assistant URL/token — see README for the Google Cloud Console OAuth setup steps). Runtime settings (music/photo location, theme, units, timezone) live in `smarthome-dashboard/settings.json`, edited through the Settings tab or `src/lib/settings.ts`, not env vars.
+Local config required before running: copy `example.env.local` to `.env.local` (Google OAuth client id/secret for calendar, Jellyfin URL/API key, Home Assistant URL/token — see README for the Google Cloud Console OAuth setup steps). Runtime settings (music/photo location, theme, units, timezone) live in `Website/settings.json`, edited through the Settings tab or `src/lib/settings.ts`, not env vars.
 
 `package.json` has no `engines` field pinning a Node/npm version — nothing in the repo enforces or documents a minimum. The server always binds to `0.0.0.0:3000`, hardcoded in `server.js` (not env-configurable); because it listens on every interface, the SmartHomeApp phone app and other LAN devices reach it at the Pi's LAN IP on port 3000 (see "Network scope" below).
 
@@ -33,7 +37,7 @@ There's no explicit guard against duplicate `WebSocketServer` instances, but non
 
 The dashboard only has to work on the home network. Remote access over the internet (Tailscale/VPN, Cloudflare Tunnel, port forwarding, a public domain) is out of scope, so don't add it or design for it. Two kinds of client matter:
 - **The Pi's own kiosk browser** opens the dashboard by the Pi's LAN address (`runProd.sh`/`runDev.sh` use `hostname -I`), not localhost. Only Google sign-in for the calendar uses `http://localhost:3000/signin` (a popup), and the tokens it gets are saved on the server (`src/lib/googleAccount.ts`) for every address and device.
-- **The SmartHomeApp phone app (`~/SmartHomeApp/SmartHomeApp`) and other devices on the same Wi-Fi** connect to `http://<pi-lan-address>:3000`: REST calls to `/api/*` plus the WebSocket at `ws://<pi-lan-address>:3000/api/recipes/ws`. Keeping the phone app working is a hard requirement for any server or networking change.
+- **The SmartHomeApp phone app (`app/`) and other devices on the same Wi-Fi** connect to `http://<pi-lan-address>:3000`: REST calls to `/api/*` plus the WebSocket at `ws://<pi-lan-address>:3000/api/recipes/ws`. Keeping the phone app working is a hard requirement for any server or networking change.
 
 What follows from that:
 - Keep `server.js` bound to `0.0.0.0`. Binding to `127.0.0.1`, or putting a proxy in front, would cut off the phone unless the proxy still serves the LAN.
@@ -52,23 +56,23 @@ Within whichever layout is active, the occupied viewport is still fixed, not res
 
 ### Storage: flat files, no database
 
-- `smarthome-dashboard/settings.json` — user settings, read/written via `src/lib/settings.ts` (`readSettings`/`writeSettings`, merged over `DEFAULTS`). Includes `bins` (user-defined bin-collection reminders: type, custom name, weekday, weekly/fortnightly/monthly frequency), edited in the Settings tab's "Bins" section; collection dates are computed by `src/lib/bins.ts` and shown by the calendar header/cells and the sleep overlay. The phone app reads `bins` from `/api/settings` and mirrors the date rules in its `src/features/home/bins.ts` — change both together.
-- `smarthome-dashboard/data/recipes.json` — recipe records, read/written directly with `fs.promises` inside the route handlers under `src/app/api/recipes/`.
-- `smarthome-dashboard/data/shopping-note.json` — the single synced shopping note/checklist (see below), read/written directly with `fs.promises` inside `src/app/api/shopping-note/route.ts`.
-- `smarthome-dashboard/data/pets.json` — pet care records (see below), read/written inside `src/app/api/pets/route.ts`. Also holds `appliedOps` (ids of recent phone actions, for de-duplicating resends); it's stripped from every response.
-- `smarthome-dashboard/data/notes.json` — sticky notes shared with the phone (see Notes below), via `src/app/api/notes/route.ts`.
-- `smarthome-dashboard/data/pet-files/` — uploaded pet photos/receipts (`/api/pets/files`).
+- `Website/settings.json` — user settings, read/written via `src/lib/settings.ts` (`readSettings`/`writeSettings`, merged over `DEFAULTS`). Includes `bins` (user-defined bin-collection reminders: type, custom name, weekday, weekly/fortnightly/monthly frequency), edited in the Settings tab's "Bins" section; collection dates are computed by `src/lib/bins.ts` and shown by the calendar header/cells and the sleep overlay. The phone app reads `bins` from `/api/settings` and mirrors the date rules in its `src/features/home/bins.ts` — change both together.
+- `Website/data/recipes.json` — recipe records, read/written directly with `fs.promises` inside the route handlers under `src/app/api/recipes/`.
+- `Website/data/shopping-note.json` — the single synced shopping note/checklist (see below), read/written directly with `fs.promises` inside `src/app/api/shopping-note/route.ts`.
+- `Website/data/pets.json` — pet care records (see below), read/written inside `src/app/api/pets/route.ts`. Also holds `appliedOps` (ids of recent phone actions, for de-duplicating resends); it's stripped from every response.
+- `Website/data/notes.json` — sticky notes shared with the phone (see Notes below), via `src/app/api/notes/route.ts`.
+- `Website/data/pet-files/` — uploaded pet photos/receipts (`/api/pets/files`).
 - The slideshow photo folder (`settings.photoLocation`, default `public/photos`) — the phone adds `phone-*.jpg|png|webp` files via `POST /api/photos`; only those can be deleted through the API.
 
 `pets.json` and `notes.json` have extra durability: writes go through an in-process `locked()` promise queue (so two near-simultaneous POSTs can't interleave reads/writes) and are saved by writing a `.tmp` file then `fs.rename`-ing it over the real path, rather than `writeFile`-ing the target directly like `recipes.json`/`shopping-note.json` do. Any new persisted feature should at least follow the plain flat-file pattern; copy the lock-and-atomic-rename approach too if concurrent writes from multiple devices are plausible.
 
 ### Recipes: server-authoritative sync with the phone app
 
-Recipes sync between this dashboard and the companion phone app, SmartHomeApp (`~/SmartHomeApp/SmartHomeApp`, which replaced the retired [SmartPan](https://github.com/Flosse02/SmartPan) app). The Next server is the source of truth: every mutating route (`route.ts` POST/PUT/DELETE, plus `dedupe/` and `delete-all/`) writes `data/recipes.json` then calls a local `broadcast()` helper that pushes a typed message (`recipe_added`/`recipe_updated`/`recipe_deleted`) to every client on the `wss` WebSocket set on `global.wss` in `server.js`. Clients (the dashboard's `src/views/Recipes.tsx` and the phone app) apply these messages live instead of polling. `Recipe.source` (`'local' | 'server'`) distinguishes device-local-only recipes from ones synced through the server — preserve this distinction when touching recipe code, since `dedupe` and `delete-all` intentionally only ever operate on server data and rely on `broadcast` to tell other clients what was removed rather than introducing new message types.
+Recipes sync between this dashboard and the companion phone app, SmartHomeApp (`app/`, which replaced the retired [SmartPan](https://github.com/Flosse02/SmartPan) app). The Next server is the source of truth: every mutating route (`route.ts` POST/PUT/DELETE, plus `dedupe/` and `delete-all/`) writes `data/recipes.json` then calls a local `broadcast()` helper that pushes a typed message (`recipe_added`/`recipe_updated`/`recipe_deleted`) to every client on the `wss` WebSocket set on `global.wss` in `server.js`. Clients (the dashboard's `src/views/Recipes.tsx` and the phone app) apply these messages live instead of polling. `Recipe.source` (`'local' | 'server'`) distinguishes device-local-only recipes from ones synced through the server — preserve this distinction when touching recipe code, since `dedupe` and `delete-all` intentionally only ever operate on server data and rely on `broadcast` to tell other clients what was removed rather than introducing new message types.
 
 `local`-only recipes are excluded from `dedupe`/`delete-all` by construction, not by an explicit filter: both routes only ever read and write `data/recipes.json`, and `source: 'local'` recipes are never written to that file in the first place (they live only in the phone app's own local storage). The exclusion is permanent for as long as a recipe stays local — the only way one is reachable by `dedupe`/`delete-all` is if it's synced to the server first, at which point its `source` becomes `'server'`. There's no reconciliation path today, and the code comments in `dedupe/route.ts`/`delete-all/route.ts` confirm this is intentional.
 
-WS message schema (undocumented anywhere else — this is the de facto contract with SmartHomeApp, a separate repo, so any shape change here must be hand-coordinated with its WS client):
+WS message schema (undocumented anywhere else — this is the de facto contract with the phone app in `app/`, so any shape change here must be made in its WS client in the same change):
 - `recipe_added`: `{ type: 'recipe_added', recipe: Recipe }`
 - `recipe_updated`: `{ type: 'recipe_updated', recipe: Recipe }`
 - `recipe_deleted`: `{ type: 'recipe_deleted', id: string }`
@@ -105,7 +109,7 @@ Each lives behind its own `src/app/api/<service>/route.ts` proxy and/or a `src/h
 
 ### Conventions
 
-- Import alias `@/*` → `smarthome-dashboard/src/*`.
+- Import alias `@/*` → `Website/src/*`.
 - Feature UI (the SmartArea tabs) goes in `src/views/<Feature>.tsx`; shared widgets go in `src/components/`. Don't name a folder `src/views/`: Next treats it as the Pages Router and builds every file as a standalone route, which broke `next build` until the tabs moved to `src/views/` (2026-12-10).
 
 There's no CI (no `.github/workflows` or other pipeline config) and no branch naming convention — commits go straight to `main`. Commit messages loosely follow a `<type>: <description>` shape (`feat:`, `doc:`, occasionally `Feat:`/`WIP:`) but it isn't enforced — capitalization and tense are inconsistent across history.
