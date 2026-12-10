@@ -1,12 +1,7 @@
 import "next-auth";
 
-declare module "next-auth" {
-  interface Session {
-    accessToken?: string;
-    error?: string;
-  }
-}
-
+// Google tokens live on the server (lib/googleAccount.ts), not in the session.
+// The old cookie fields are listed only so the jwt callback can strip them.
 declare module "next-auth/jwt" {
   interface JWT {
     accessToken?: string;

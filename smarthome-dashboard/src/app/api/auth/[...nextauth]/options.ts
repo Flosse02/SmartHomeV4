@@ -1,33 +1,11 @@
 import GoogleProvider from "next-auth/providers/google";
 import type { NextAuthOptions } from "next-auth";
+import { saveGoogleAccount } from "@/lib/googleAccount";
 
-async function refreshAccessToken(token: any) {
-  try {
-    const url =
-      "https://oauth2.googleapis.com/token?" +
-      new URLSearchParams({
-        client_id: process.env.GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-        grant_type: "refresh_token",
-        refresh_token: token.refreshToken,
-      });
-
-    const response = await fetch(url, { method: "POST" });
-    const refreshedTokens = await response.json();
-
-    if (!response.ok) throw refreshedTokens;
-
-    return {
-      ...token,
-      accessToken: refreshedTokens.access_token,
-      accessTokenExpires: Date.now() + refreshedTokens.expires_in * 1000,
-      refreshToken: refreshedTokens.refresh_token ?? token.refreshToken,
-    };
-  } catch (error) {
-    return { ...token, error: "RefreshAccessTokenError" };
-  }
-}
-
+// Sign-in only works at http://localhost:3000 on the Pi (Google refuses a LAN IP
+// as a redirect). The tokens go straight to the server-side store in
+// lib/googleAccount.ts, which every device's calendar uses; the browser session
+// cookie carries no Google tokens.
 export const authOptions: NextAuthOptions = {
   providers: [
     GoogleProvider({
@@ -45,22 +23,17 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, account }) {
       if (account) {
-        return {
-          ...token,
-          accessToken: account.access_token,
+        await saveGoogleAccount({
           refreshToken: account.refresh_token,
-          accessTokenExpires: account.expires_at! * 1000,
-        };
+          accessToken: account.access_token,
+          expiresAt: account.expires_at,
+          email: token.email,
+          name: token.name,
+        });
       }
-      if (Date.now() < (token.accessTokenExpires as number)) {
-        return token;
-      }
-      return refreshAccessToken(token);
-    },
-    async session({ session, token }) {
-      session.accessToken = token.accessToken as string;
-      session.error = token.error as string | undefined;
-      return session;
+      // Drop anything an older version kept in the cookie.
+      const { accessToken, refreshToken, accessTokenExpires, error, ...rest } = token; // eslint-disable-line @typescript-eslint/no-unused-vars
+      return rest;
     },
   },
 };

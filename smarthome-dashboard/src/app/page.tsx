@@ -7,6 +7,7 @@ import { KioskSleepMode } from '@/components/kiosk';
 import type { CalendarEvent, NowPlaying } from '@/components/kiosk/types';
 import { useDevices } from '@/hooks/useDevices';
 import { SleepProvider } from '@/context/SleepContext';
+import { useGoogleAccount } from '@/hooks/useGoogleAccount';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<SmartAreaTab>('Pictures');
@@ -54,25 +55,28 @@ export default function Home() {
 
   const [events, setEvents] = useState<CalendarEvent[]>([]);
 
+  const { connected: calendarConnected } = useGoogleAccount();
+
   useEffect(() => {
+    if (!calendarConnected) return;
     const load = async () => {
       try {
         const res = await fetch('/api/calendar');
         const data = await res.json();
-        setEvents(data);
+        setEvents(Array.isArray(data) ? data : []);
       } catch (e) {
         console.error('Failed to load calendar', e);
       }
     };
     load();
-  }, []);
+  }, [calendarConnected]);
 
   const isCompact = layout === 'Compact';
 
 return (
     <SleepProvider>
       <KioskSleepMode
-        events={events}
+        events={calendarConnected ? events : []}
         nowPlaying={nowPlaying}
         onWake={() => console.log('Waking up from sleep mode')}
         onPause={() => controlsRef.current?.pause()}

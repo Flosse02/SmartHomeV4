@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession, signIn, signOut } from 'next-auth/react';
+import { useGoogleAccount } from '@/hooks/useGoogleAccount';
 import { LeftCalendarArrowIcon, LogoutIcon, RightCalendarArrowIcon } from '@/lib/icons';
 import GoogleAuthButton from '@/components/form/GoogleAuthButton';
 import { binsOn, binColor, binLabel, nextBinDay, useBins } from '@/lib/bins';
@@ -390,7 +390,7 @@ function EventModal({ event, onClose, onEdit, onDelete }: {
 }
 
 export default function CalendarPanel() {
-  const { data: session } = useSession();
+  const { connected, signOut } = useGoogleAccount();
   const today = new Date();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [viewed, setViewed] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -400,7 +400,7 @@ export default function CalendarPanel() {
 
   // Fetch events when logged in or month changes
   useEffect(() => {
-    if (!session) {
+    if (!connected) {
       setEvents([]); // Clear events when not logged in
       return;
     }
@@ -415,16 +415,12 @@ export default function CalendarPanel() {
         setEvents(Array.isArray(data) ? data : []);
       })
       .catch(err => console.error('Failed to fetch events:', err));
-  }, [session, viewed]);
+  }, [connected, viewed]);
 
   const goToToday = () => {
     const now = new Date();
     setViewed(new Date(now.getFullYear(), now.getMonth(), 1));
   };
-
-  useEffect(() => {
-    if ((session as any)?.error === 'RefreshAccessTokenError') signIn('google');
-  }, [session]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -476,7 +472,7 @@ export default function CalendarPanel() {
     : null;
 
   // Don't blur when logged in
-  const isLoggedIn = !!session;
+  const isLoggedIn = connected;
 
   return (
     <>
@@ -607,7 +603,7 @@ export default function CalendarPanel() {
             +
           </button>
           <button
-            onClick={() => signOut()}
+            onClick={() => void signOut()}
             className="cal-logout"
             style={{
               display: 'flex',

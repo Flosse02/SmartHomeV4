@@ -2,25 +2,25 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import Slideshow from '../pages/Slideshow';
-import MusicPlayer from '../pages/MusicPlayer';
-import SmartHome from '../pages/SmartHome';
+import Slideshow from '../views/Slideshow';
+import MusicPlayer from '../views/MusicPlayer';
+import SmartHome from '../views/SmartHome';
 import Clock from './Clock';
 import { SmartDevice, useDevices, UseDevicesResult } from '@/hooks/useDevices';
 import { useConfig } from '@/hooks/useConfig';
 import { Weather } from './Weather';
 import CalendarPanel from './CalendarPanel';
 
-const Notes = dynamic(() => import('../pages/Notes'), { ssr: false });
-const Camera = dynamic(() => import('../pages/Camera'), { ssr: false });
-const Settings = dynamic(() => import('../pages/Settings'), { ssr: false });
-const WeatherTab = dynamic(() => import('../pages/Weather'), { ssr: false });
-const ClockTab = dynamic(() => import('../pages/ClockTab'), { ssr: false });
-const Monitor = dynamic(() => import('../pages/Monitor'), { ssr: false });
-const Jellyfin = dynamic(() => import('../pages/Jellyfin'), { ssr: false });
-const Recipes = dynamic(() => import('../pages/Recipes'), { ssr: false });
-const Pets = dynamic(() => import('../pages/Pets'), { ssr: false });
-const Solar = dynamic(() => import('../pages/Solar'), { ssr: false });
+const Notes = dynamic(() => import('../views/Notes'), { ssr: false });
+const Camera = dynamic(() => import('../views/Camera'), { ssr: false });
+const Settings = dynamic(() => import('../views/Settings'), { ssr: false });
+const WeatherTab = dynamic(() => import('../views/Weather'), { ssr: false });
+const ClockTab = dynamic(() => import('../views/ClockTab'), { ssr: false });
+const Monitor = dynamic(() => import('../views/Monitor'), { ssr: false });
+const Jellyfin = dynamic(() => import('../views/Jellyfin'), { ssr: false });
+const Recipes = dynamic(() => import('../views/Recipes'), { ssr: false });
+const Pets = dynamic(() => import('../views/Pets'), { ssr: false });
+const Solar = dynamic(() => import('../views/Solar'), { ssr: false });
 
 export type SmartAreaTab = 'Pictures' | 'Music' | 'Home' | 'Notes' | 'Camera' | 'Solar' | 'Weather' | 'Clock' | 'Monitor' | 'Jellyfin' | 'Pets' | 'Recipes' | 'Calendar' | 'Settings';
 
@@ -69,16 +69,16 @@ export default function SmartArea({
 
   useEffect(() => {
     const preload = () => {
-      void import('../pages/Notes');
-      void import('../pages/Camera');
-      void import('../pages/Settings');
-      void import('../pages/Weather');
-      void import('../pages/ClockTab');
-      void import('../pages/Monitor');
-      void import('../pages/Jellyfin');
-      void import('../pages/Pets');
-      void import('../pages/Recipes');
-      void import('../pages/Solar');
+      void import('../views/Notes');
+      void import('../views/Camera');
+      void import('../views/Settings');
+      void import('../views/Weather');
+      void import('../views/ClockTab');
+      void import('../views/Monitor');
+      void import('../views/Jellyfin');
+      void import('../views/Pets');
+      void import('../views/Recipes');
+      void import('../views/Solar');
     };
 
     if (typeof window.requestIdleCallback === 'function') {
