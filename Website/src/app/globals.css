@@ -84,9 +84,11 @@ body {
 }
 
 .smart-topbar {
-  display: flex;
+  /* fire danger (left) · clock (centre) · weather (right) */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 16px;
   background: var(--bg-overlay);
   backdrop-filter: blur(8px);
@@ -98,6 +100,75 @@ body {
    TYPOGRAPHY & UTILITIES
    ============================================ */
 .clock-overlay, .weather-overlay { position: static; }
+.fire-overlay    { justify-self: start; min-width: 0; }
+.clock-overlay   { justify-self: center; }
+.weather-overlay { justify-self: end; }
+
+/* ============================================
+   FIRE DANGER (top bar + sleep overlay)
+   ============================================ */
+.fire-danger {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.fire-danger-label {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.fire-danger-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fire-danger-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.fire-danger-pill--large { font-size: 15px; padding: 3px 10px; }
+.fire-danger-tomorrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.fire-danger-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.fire-danger-upcoming { color: var(--error); font-weight: 700; }
+.fire-danger-ban {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--error);
+  line-height: 1.2;
+}
+.fire-danger-ban-detail { font-weight: 600; text-transform: none; }
+.fire-danger-muted { font-size: 11px; color: var(--text-secondary); }
+
+.sleep-fire {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 0;
+  font-family: var(--font-mono);
+}
+.sleep-fire-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.sleep-fire-tomorrow { font-size: 14px; color: rgba(255,255,255,0.55); }
+.sleep-fire .fire-danger-ban { font-size: 20px; }
 
 /* ============================================
    TABS
@@ -236,6 +307,20 @@ body {
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* Past days: faint diagonal lines, dimmed date, grey event chips, faded bin dots. */
+.cal-cell--past {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 7px,
+      color-mix(in srgb, var(--text-primary) 5%, transparent) 7px 8px),
+    var(--bg-base);
+}
+.cal-cell--past .cal-day-number { color: var(--text-tertiary); }
+.cal-cell--past .cal-event {
+  background: color-mix(in srgb, var(--text-primary) 18%, var(--bg-base));
+  color: var(--text-secondary);
+}
+.cal-cell--past .cal-bin-dot { opacity: 0.35; }
 
 .cal-cell--clickable { cursor: pointer; }
 .cal-cell--clickable:hover { background: var(--border-subtle); }
@@ -1841,6 +1926,36 @@ body {
   justify-content: flex-end;
 }
 
+.settings-mini-btn {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 0.5px solid var(--border-default);
+  background: var(--border-subtle);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.settings-section-label--action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-section-label--action .settings-mini-btn {
+  margin-top: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.settings-mini-btn:disabled { opacity: 0.6; cursor: default; }
+
 .settings-control {
   width: 100%;
   max-width: 450px;
@@ -2508,6 +2623,14 @@ body {
   top: 0;
   backdrop-filter: blur(12px);
 }
+
+/* Wider single-line Picker for long names (fire district / local government). */
+.select-wrapper--wide { max-width: 300px; }
+.select-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-dropdown:has(.select-search) { max-width: 340px; }
+.select-dropdown:has(.select-search) .select-option { white-space: nowrap; }
+.select-dropdown .select-search { background: var(--bg-elevated); }
+.select-option--empty { color: var(--text-secondary); cursor: default; }
 
 .select-search::placeholder {
   color: var(--text-secondary, var(--text-primary));

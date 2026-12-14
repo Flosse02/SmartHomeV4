@@ -15,6 +15,7 @@ export const KEYS = {
   deviceFavourites: 'device_favourites',
   weather: 'weather_cache',
   bins: 'bins_cache',
+  fireDanger: 'fire_danger_cache',
   notes: 'notes_cache',
   notesOutbox: 'notes_outbox',
   reminderPrefs: 'reminder_prefs',

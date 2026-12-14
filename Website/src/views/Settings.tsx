@@ -18,6 +18,26 @@ import { type Bin, BIN_TYPES, binColor, binLabel, binsOn, isCollectionDay, nextC
 
 type Theme = 'Light' | 'Dark' | 'Auto';
 
+type FireField = 'district' | 'council';
+
+interface FireAreasResponse {
+  provider: string;
+  providers: { id: string; name: string }[];
+  districtLabel: string;
+  councilLabel: string;
+  canLocate: boolean;
+  districts: string[];
+  councils: string[];
+  error?: string;
+}
+
+/** Picker options for a list of area names, keeping the saved value even if the feed no longer lists it. */
+function areaOptions(names: string[] | undefined, current: string) {
+  const list = names ?? [];
+  const all = current && !list.includes(current) ? [current, ...list] : list;
+  return [{ value: '', label: 'Not set' }, ...all.map(n => ({ value: n, label: n }))];
+}
+
 
 export default function Settings() {
   const { theme, setTheme: setThemeContext, resolvedTheme } = useTheme();
@@ -39,6 +59,12 @@ export default function Settings() {
   const [idleTimeout,    setIdleTimeout]    = useState('10');
   const [timeZone,       setTimeZone]       = useState('');
   const [hour24,         setHour24]         = useState(false);
+  const [fireProvider,   setFireProvider]   = useState('emergencyWA');
+  const [fireDistrict,   setFireDistrict]   = useState('');
+  const [fireCouncil,    setFireCouncil]    = useState('');
+  const [fireAreas,      setFireAreas]      = useState<FireAreasResponse | null>(null);
+  const [fireLocating,   setFireLocating]   = useState(false);
+  const [fireLocateMsg,  setFireLocateMsg]  = useState<Partial<Record<FireField, string>>>({});
   const [dirty,          setDirty]          = useState(false);
   const [saving,         setSaving]         = useState(false);
   const [saved,          setSaved]          = useState(false);
@@ -66,8 +92,20 @@ export default function Settings() {
         setTimeZone(s.timeZone ?? '');
         setHour24(s.hour24 ?? false);
         setMainPage(s.defaultTab ?? 'Pictures');
+        setFireProvider(s.fireDanger?.provider || 'emergencyWA');
+        setFireDistrict(s.fireDanger?.district ?? '');
+        setFireCouncil(s.fireDanger?.council ?? '');
       });
   }, [setThemeContext]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/fire-danger/areas?provider=${encodeURIComponent(fireProvider)}`)
+      .then(r => r.json())
+      .then((a: FireAreasResponse) => { if (!cancelled) setFireAreas(a); })
+      .catch(() => { if (!cancelled) setFireAreas(null); });
+    return () => { cancelled = true; };
+  }, [fireProvider]);
 
 
   const save = async () => {
@@ -92,6 +130,7 @@ export default function Settings() {
         timeZone,
         hour24,
         availablePages,
+        fireDanger: { provider: fireProvider, district: fireDistrict, council: fireCouncil },
       }),
     });
     setSaving(false);
@@ -99,6 +138,33 @@ export default function Settings() {
     setSaved(true);
     window.dispatchEvent(new CustomEvent('settings-changed'));
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  // Look up both the district and local government for the weather location (unsaved edits included).
+  const locateFireAreas = async () => {
+    const where = location.split(',')[0] || 'this location';
+    if (latitude == null || longitude == null) {
+      setFireLocateMsg({ district: 'Set a weather location first' });
+      return;
+    }
+    setFireLocating(true);
+    try {
+      const q = new URLSearchParams({ provider: fireProvider, lat: String(latitude), lon: String(longitude) });
+      const r = await fetch(`/api/fire-danger/locate?${q}`);
+      const res = await r.json();
+      if (!r.ok) throw new Error(res.error || 'Lookup failed');
+      if (res.district) setFireDistrict(res.district);
+      if (res.council) setFireCouncil(res.council);
+      if (res.district || res.council) setDirty(true);
+      setFireLocateMsg({
+        district: res.district ? `Found: ${res.district}` : `Not found for ${where}`,
+        council:  res.council  ? `Found: ${res.council}`  : `Not found for ${where}`,
+      });
+    } catch (err) {
+      setFireLocateMsg({ district: err instanceof Error ? err.message : 'Lookup failed' });
+    } finally {
+      setFireLocating(false);
+    }
   };
 
   const change = (setter: (v: string) => void) => (value: string) => {
@@ -342,7 +408,7 @@ export default function Settings() {
         <h2 className="settings-section-label">Location / Time</h2>
         <div className="settings-row">
           <div className="settings-label-wrapper">
-            <span className="settings-label">City</span>
+            <span className="settings-label">Location</span>
             <span className="settings-hint">Used for weather</span>
           </div>
           <div className="settings-right settings-control">
@@ -578,6 +644,57 @@ export default function Settings() {
           </div>
           <div className="settings-right">
             <Picker value={speedUnits} options={weatherSpeedOptions} onChange={change(setSpeedUnits)} />
+          </div>
+        </div>
+      </div>
+
+      {/* Fire danger */}
+      <div className="settings-section">
+        <h2 className="settings-section-label settings-section-label--action">
+          Fire danger
+          {fireAreas?.canLocate && (
+            <button
+              type="button"
+              className="settings-mini-btn"
+              disabled={fireLocating}
+              onClick={() => { void locateFireAreas(); }}
+            >
+              {fireLocating ? 'Finding…' : 'Find from location'}
+            </button>
+          )}
+        </h2>
+        {fireAreas && fireAreas.providers.length > 1 && (
+          <div className="settings-row">
+            <div className="settings-label-wrapper">
+              <span className="settings-label">Source</span>
+            </div>
+            <div className="settings-right">
+              <Picker
+                value={fireProvider}
+                options={fireAreas.providers.map(p => ({ value: p.id, label: p.name }))}
+                onChange={v => { setFireProvider(v); setFireDistrict(''); setFireCouncil(''); setDirty(true); }}
+              />
+            </div>
+          </div>
+        )}
+        <div className="settings-row">
+          <div className="settings-label-wrapper">
+            <span className="settings-label">{fireAreas?.districtLabel ?? 'Rating area'}</span>
+            <span className="settings-hint">
+              {fireLocateMsg.district ?? (fireAreas?.error ? 'List unavailable, try later' : 'Area for the rating')}
+            </span>
+          </div>
+          <div className="settings-right">
+            <Picker className="select-wrapper--wide" searchable searchPlaceholder="Search district…" value={fireDistrict} options={areaOptions(fireAreas?.districts, fireDistrict)} onChange={change(setFireDistrict)} />
+          </div>
+        </div>
+        <div className="settings-row">
+          <div className="settings-label-wrapper">
+            <span className="settings-label">{fireAreas?.councilLabel ?? 'Ban area'}</span>
+            <span className="settings-hint">{fireLocateMsg.council ?? 'Area for Total Fire Bans'}</span>
+          </div>
+          <div className="settings-right">
+            <Picker className="select-wrapper--wide" searchable searchPlaceholder="Search local government…" value={fireCouncil} options={areaOptions(fireAreas?.councils, fireCouncil)} onChange={change(setFireCouncil)} />
           </div>
         </div>
       </div>

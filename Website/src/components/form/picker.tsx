@@ -11,13 +11,17 @@ interface PickerProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  /** Show a filter box at the top of the dropdown (for long lists). */
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }
 
 const GAP = 4;
 const MAX_HEIGHT = 280;
 
-export function Picker({ options, value, onChange, className }: PickerProps) {
+export function Picker({ options, value, onChange, className, searchable, searchPlaceholder = 'Search…' }: PickerProps) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [style, setStyle] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -67,20 +71,42 @@ export function Picker({ options, value, onChange, className }: PickerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const q = query.trim().toLowerCase();
+  const visible = q ? options.filter(o => o.label.toLowerCase().includes(q)) : options;
+
   return (
     <div className={`select-wrapper ${className || ''}`}>
       <div
         ref={triggerRef}
         className="select"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => { setQuery(''); setOpen(o => !o); }}
       >
-        {options.find(o => o.value === value)?.label ?? value}
+        <span className="select-label">{options.find(o => o.value === value)?.label ?? value}</span>
         <span>▾</span>
       </div>
 
       {open && typeof document !== 'undefined' && createPortal(
         <div ref={dropdownRef} className="select-dropdown" style={style}>
-          {options.map(opt => (
+          {searchable && (
+            <input
+              className="select-search"
+              autoFocus
+              placeholder={searchPlaceholder}
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Escape') setOpen(false);
+                if (e.key === 'Enter') {
+                  const first = visible[0];
+                  if (first) { onChange(first.value); setOpen(false); }
+                }
+              }}
+            />
+          )}
+          {searchable && visible.length === 0 && (
+            <div className="select-option select-option--empty">No matches</div>
+          )}
+          {visible.map(opt => (
             <div
               key={opt.value}
               className="select-option"

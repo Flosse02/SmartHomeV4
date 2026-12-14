@@ -448,6 +448,13 @@ export default function CalendarPanel() {
     type === 'current' && day === today.getDate() &&
     month === today.getMonth() && year === today.getFullYear();
 
+  // Days before today (including the previous month's trailing days) are greyed out.
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const isPast = (day: number, type: string) => {
+    const m = type === 'prev' ? month - 1 : type === 'next' ? month + 1 : month;
+    return new Date(year, m, day).getTime() < startOfToday;
+  };
+
   const handleEventUpdated = (updated: CalendarEvent) => {
     setEvents(prev => prev.map(e => e.id === updated.id ? updated : e));
     setSelected(updated);
@@ -545,7 +552,7 @@ export default function CalendarPanel() {
             return (
               <div
                 key={i}
-                className={`cal-cell cal-cell--clickable ${cell.type !== 'current' ? 'cal-cell--faded' : ''} ${isToday(cell.day, cell.type) ? 'cal-cell--today' : ''}`}
+                className={`cal-cell cal-cell--clickable ${cell.type !== 'current' ? 'cal-cell--faded' : ''} ${isToday(cell.day, cell.type) ? 'cal-cell--today' : ''} ${isPast(cell.day, cell.type) ? 'cal-cell--past' : ''}`}
                 onClick={handleCellClick}
               >
                 <div className="cal-cell-head">

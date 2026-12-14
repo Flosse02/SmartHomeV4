@@ -15,6 +15,8 @@ export const DEFAULTS = {
   theme:          'Dark',
   layout:         'Default',
   availablePages:  [] as string[],
+  // Fire danger provider + chosen areas (see src/lib/fireDanger/).
+  fireDanger:     { provider: 'emergencyWA', district: '', council: '' },
 };
 
 export function readSettings() {

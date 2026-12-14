@@ -5,6 +5,7 @@ import type { CalendarEvent, NowPlaying } from './types'
 import { groupUpcomingEvents, formatEventTime } from './calendarUtils'
 import { FastForwardIcon, FastRewindIcon, MusicIcon, PauseIcon } from '@/lib/icons'
 import Clock from '../Clock'
+import { FireDanger } from '../FireDanger'
 import { binColor, binLabel, nextBinDay, useBins } from '@/lib/bins'
 
 // ─── Clock ────────────────────────────────────────────────────────────────────
@@ -181,6 +182,8 @@ export default function SleepOverlay({
       <Clock fontSize={72} monoChrome={true} />
 
       <div className="divider" />
+
+      <FireDanger variant="sleep" />
 
       <BinReminder />
 

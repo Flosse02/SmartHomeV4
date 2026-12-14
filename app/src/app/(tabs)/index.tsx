@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { TabHeader } from '@/components/TabHeader';
 import { Button, Card, Label, Screen, SearchInput, T } from '@/components/ui';
-import { BinsCard, NowPlaying, PetsHalf, QuickControls, RecipeRows, ShoppingHalf, useAttention, WeatherCard } from '@/features/home/cards';
+import { BinsCard, FireDangerCard, NowPlaying, PetsHalf, QuickControls, RecipeRows, ShoppingHalf, useAttention, WeatherCard } from '@/features/home/cards';
 import { useServer } from '@/net/ServerContext';
 import { space } from '@/theme/colors';
 
@@ -48,6 +48,7 @@ export default function HomeScreen() {
       ) : null}
 
       <WeatherCard />
+      <FireDangerCard />
       <BinsCard />
 
       <View style={{ flexDirection: 'row', gap: space.md }}>

@@ -19,6 +19,7 @@ import { absoluteUrl } from '@/net/api';
 import { radius, space } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeContext';
 import { binColor, binLabel, startOfDay, upcomingBinDays, useBins, type Bin } from './bins';
+import { banLabel, localDate, ratingColors, useFireDanger, type FireRating } from './fireDanger';
 import { isNight, useWeather, weatherLook } from './weather';
 
 const has = (d: HaDevice, bit: number) => ((d.features ?? 0) & bit) === bit;
@@ -90,6 +91,75 @@ export function WeatherCard() {
         </Row>
       ) : null}
       <T mono size={10} tone="tertiary" numberOfLines={1}>{w.location}{w.stale ? ' · not updated recently' : ''}</T>
+    </Card>
+  );
+}
+
+// ── Fire danger ──────────────────────────────────────────────────────────────
+
+function RatingBadge({ rating }: { rating: FireRating | null }) {
+  const { colors } = useTheme();
+  const c = ratingColors(rating);
+  return (
+    <View style={{ paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: 4, backgroundColor: c?.bg ?? colors.bgElevated }}>
+      <T mono size={13} weight="semibold" style={{ color: c?.fg ?? colors.textSecondary, letterSpacing: 1, textTransform: 'uppercase' }}>
+        {rating ?? 'No rating'}
+      </T>
+    </View>
+  );
+}
+
+/**
+ * Today's fire danger rating (+ tomorrow's) and any ban in force, for the area
+ * chosen in the dashboard's Settings. Hidden until that area is set.
+ */
+export function FireDangerCard() {
+  const { colors } = useTheme();
+  const f = useFireDanger();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick(n => n + 1), 60_000); // notice when a cached status goes out of date
+    return () => clearInterval(t);
+  }, []);
+
+  if (!f?.configured) return null;
+  // A status cached from an earlier day (phone offline overnight) mustn't show yesterday's ban as today's.
+  const current = f.today.date === localDate();
+  const bans = current ? f.bans : [];
+  const where = [f.district, f.council.replace(/^(City|Shire|Town) of /, '')].filter(Boolean).join(' · ');
+
+  return (
+    <Card style={bans.length ? { borderColor: colors.error } : undefined}>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: space.sm }}>
+        <Row gap={space.sm}>
+          <Label>Fire danger</Label>
+          {current ? (
+            <RatingBadge rating={f.today.rating} />
+          ) : (
+            <T mono size={11} tone="secondary">Waiting for today&apos;s rating</T>
+          )}
+        </Row>
+        {current && f.tomorrow.rating ? (
+          <Row gap={space.sm}>
+            <Label>Tomorrow</Label>
+            <RatingBadge rating={f.tomorrow.rating} />
+          </Row>
+        ) : null}
+      </Row>
+      {bans.length ? (
+        bans.map((b, i) => (
+          <T key={`${b.kind}-${i}`} size={16} weight="semibold" tone="error" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            {banLabel(b.kind)}
+            {b.kind !== 'catastrophic' && b.detail && b.detail.toLowerCase() !== 'all day' ? ` · ${b.detail}` : ''}
+          </T>
+        ))
+      ) : current ? (
+        <T mono size={12} tone="secondary">No bans</T>
+      ) : null}
+      {current && f.upcomingBans.length ? (
+        <T mono size={12} tone="error" weight="semibold">Total Fire Ban tomorrow</T>
+      ) : null}
+      <T mono size={10} tone="tertiary" numberOfLines={1}>{where}{f.error ? ' · feed unavailable' : ''}</T>
     </Card>
   );
 }
