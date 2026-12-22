@@ -14,6 +14,8 @@ import { ShoppingProvider } from '@/features/shopping/ShoppingContext';
 import { PetsProvider } from '@/features/pets/PetsContext';
 import { NotesProvider } from '@/features/notes/NotesContext';
 import { RemindersProvider } from '@/features/reminders/RemindersContext';
+import { TimersProvider } from '@/features/timers/TimersContext';
+import { TodosProvider } from '@/features/todos/TodosContext';
 import { DevicesProvider } from '@/features/devices/DevicesContext';
 import { WeatherProvider } from '@/features/home/weather';
 import { fonts } from '@/theme/colors';
@@ -41,7 +43,11 @@ export default function RootLayout() {
                   <PetsProvider>
                     <DevicesProvider>
                       <WeatherProvider>
-                        <RemindersProvider>{fontsLoaded ? <Navigator /> : <Blank />}</RemindersProvider>
+                        <TodosProvider>
+                          <RemindersProvider>
+                            <TimersProvider>{fontsLoaded ? <Navigator /> : <Blank />}</TimersProvider>
+                          </RemindersProvider>
+                        </TodosProvider>
                       </WeatherProvider>
                     </DevicesProvider>
                   </PetsProvider>

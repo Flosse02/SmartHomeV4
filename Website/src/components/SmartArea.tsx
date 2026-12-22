@@ -146,7 +146,7 @@ export default function SmartArea({
         ? activeTab === 'Jellyfin' && <Jellyfin /> 
         : activeTab === 'Jellyfin' && (
             <div className="monitor-empty">
-              💡 Jellyfin not configured — add environment variables to .env.local
+              💡 Jellyfin isn’t set up yet: add it in Settings → Connections
             </div>
           )
       }

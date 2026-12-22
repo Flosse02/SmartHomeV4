@@ -11,6 +11,7 @@ export async function GET() {
     homeAssistant: !!env('HA_URL') && !!env('HA_TOKEN'),
     links: {
       homeAssistant: env('HA_URL') || null,
+      jellyfin: env('JELLYFIN_URL') || null,
       radarr: env('RADARR_URL') || null,
       sonarr: env('SONARR_URL') || null,
     },

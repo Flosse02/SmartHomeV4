@@ -7,6 +7,7 @@
 // every calendar request, from any address or device, uses getAccessToken().
 // The refresh token never leaves the server (data/google-account.json, gitignored).
 // Server-only.
+import { env } from './env';
 import { promises as fs } from 'fs';
 import path from 'path';
 
@@ -110,8 +111,8 @@ async function refresh(s: Stored): Promise<string | null> {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: process.env.GOOGLE_CLIENT_ID ?? '',
-        client_secret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+        client_id: env('GOOGLE_CLIENT_ID'),
+        client_secret: env('GOOGLE_CLIENT_SECRET'),
         grant_type: 'refresh_token',
         refresh_token: s.refreshToken,
       }),

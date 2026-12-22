@@ -160,11 +160,7 @@ export default function SmartHome({ selectedDevice, onSelectDevice, devices }: S
     return (
       <div className="home-unconfigured">
         <div className="home-unconfigured-title">Home Assistant not configured</div>
-        <div className="home-unconfigured-body">Add to <code>.env.local</code>:</div>
-        <pre className="home-unconfigured-pre">
-          HA_URL=http://homeassistant.local:8123{'\n'}
-          HA_TOKEN=your_long_lived_token
-        </pre>
+        <div className="home-unconfigured-body">Set it up in Settings → Connections: paste the address and a long-lived token, press Test, then Save.</div>
       </div>
     );
   }

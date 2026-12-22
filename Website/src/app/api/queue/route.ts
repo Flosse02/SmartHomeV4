@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { env } from '@/lib/env';
 
-const RADARR_BASE = env('RADARR_URL')?.replace(/\/$/, '');
-const RADARR_KEY  = env('RADARR_KEY');
-const SONARR_BASE = env('SONARR_URL')?.replace(/\/$/, '');
-const SONARR_KEY  = env('SONARR_KEY');
+// Read per request, so addresses and keys saved in Settings → Connections apply at once.
+const cfg = () => ({
+  RADARR_BASE: env('RADARR_URL')?.replace(/\/$/, ''),
+  RADARR_KEY: env('RADARR_KEY'),
+  SONARR_BASE: env('SONARR_URL')?.replace(/\/$/, ''),
+  SONARR_KEY: env('SONARR_KEY'),
+});
 
 async function fetchQueue(base: string, key: string, type: 'movie' | 'tv') {
   const res = await fetch(`${base}/api/v3/queue?pageSize=50&includeUnknownMovieItems=true`, {
@@ -30,6 +33,7 @@ async function fetchQueue(base: string, key: string, type: 'movie' | 'tv') {
 }
 
 export async function GET() {
+  const { RADARR_BASE, RADARR_KEY, SONARR_BASE, SONARR_KEY } = cfg();
   const results = await Promise.allSettled([
     RADARR_BASE && RADARR_KEY ? fetchQueue(RADARR_BASE, RADARR_KEY, 'movie') : Promise.resolve([]),
     SONARR_BASE && SONARR_KEY ? fetchQueue(SONARR_BASE, SONARR_KEY, 'tv')    : Promise.resolve([]),

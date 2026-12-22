@@ -47,10 +47,24 @@ Fire danger sources are plugins in `Website/src/lib/fireDanger/`. The Western Au
 - The music folder and photos folder do not worked when picked through the settings tab
 
 ## Getting Started
+### Install on the Pi (one line)
+On the Raspberry Pi (or any Linux machine), run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Flosse02/SmartHomeV4/main/install.sh | bash
+```
+
+It downloads the code to `~/SmartHomeV4`, installs Node.js if it's missing, builds the dashboard and asks whether to start it at boot (a `smarthome` systemd service) and open it full-screen at login. Run it again any time to update.
+
+Then everything else is set up **on the dashboard**: open it, go to **Settings → Connections**, and add Home Assistant, Jellyfin, Radarr, Sonarr and Google Calendar. Each one has a link to where its key lives, a **Test** button and **Save**. Keys are kept on the Pi in `Website/data/config.json` (never sent to the screen or the phone). No `.env.local` needed; an existing one still works, and anything saved in Settings wins over it.
+
+**Settings → Updates → Check for updates** compares this copy with GitHub and lists what's new; **Install** pulls it, installs packages, builds and restarts (when started by `install.sh`'s service or `runProd.sh`/`runDev.sh`). The phone app's Settings has the same check for both the app (new APK from Releases) and the dashboard.
+
 ### Setting Up the SmartHomeApp phone app
 SmartHomeApp (in [`app/`](app)) is the phone app for this dashboard. It replaces the old SmartPan app, which is retired and no longer maintained. Currently it only works on Android, and only on the same Wi-Fi as the Pi.
 1. Download the latest `.apk` from [Releases](https://github.com/Flosse02/SmartHomeV4/releases/latest) and open it on your phone (allow installing from unknown sources when asked). Or build it yourself from `app/`: `npm i`, then `npx expo run:android` with your phone connected.
-2. In the app's Settings tab, enter the Pi's IP address and port (default `3000`). The app checks that it can reach the address before saving it.
+2. In the app's Settings tab, enter the Pi's IP address and port (default `3000`); the dashboard shows the exact address under Settings → Phone app. The app checks that it can reach the address before saving it.
+4. The app's Settings tab has buttons to open Home Assistant, Jellyfin, Radarr and Sonarr, and **Check for updates**.
 3. Recipes, the shopping list, notes, pets and Home Assistant controls all sync live with the dashboard.
 
 #### Building a release APK
@@ -59,7 +73,8 @@ Release builds are signed with a private keystore that is kept out of the repo (
 2. From `app/`: `npx expo prebuild --platform android`, then `cd android && ./gradlew assembleRelease`.
 3. Attach `app/android/app/build/outputs/apk/release/app-release.apk` to a new GitHub release.
 
-### Setting Up Google Acocunt For Testing
+### Setting Up Google Calendar
+Google only lets an app read your calendar through an "OAuth client" you make (free) in Google Cloud. Then paste its Client ID and Client Secret into **Settings → Connections → Google Calendar** and sign in from the Pi's own screen.
 
 1. Go to [https://console.cloud.google.com](https://console.cloud.google.com) and create a new project.
 2. In the navigation menu, go to **APIs & Services** → **Enable APIs & Services**.
@@ -68,15 +83,8 @@ Release builds are signed with a private keystore that is kept out of the repo (
 5. Click **+ Create Credentials** → **OAuth Client ID**.
 6. Set **Application Type** to **Web application** and give it a name.
 7. Under **Authorised redirect URIs**, add `http://localhost:3000/api/auth/callback/google`.
-8. Click **Create** and copy your **Client ID** and **Client Secret** into your `.env.local`:
-
-```env
-   GOOGLE_CLIENT_ID=your-client-id
-   GOOGLE_CLIENT_SECRET=your-client-secret
-```
-
-9. Go to **APIs & Services** → **OAuth consent screen**.
-10. Under **Test users**, click **+ Add Users** and add your Google account email.
+8. Click **Create** and copy the **Client ID** and **Client Secret** into **Settings → Connections → Google Calendar** on the dashboard, then **Save**.
+9. Go to **APIs & Services** → **OAuth consent screen** and press **Publish app** ("In production"). While it's left in "Testing", Google signs you out every 7 days. Google will warn that the app is unverified when you sign in: that's expected for your own app (Advanced → continue).
 
 ### Production
 To run using the production server: `npm run prod`
@@ -89,6 +97,13 @@ To run using development server: `npm run dev`
 When using WSL it wont automatically open the browser so simply open [http://localhost:3000](http://localhost:3000) to see the result.
 
 ## Changelog
+### Unreleased
+- Setup from the dashboard: Settings → Connections (Home Assistant, Jellyfin, Radarr, Sonarr, Google Calendar) with Test buttons; no `.env.local` editing. One-line `install.sh`.
+- Settings → Updates: check GitHub for a newer version and install it. Phone app: update check for the app and the dashboard, and buttons to open Home Assistant, Jellyfin, Radarr and Sonarr.
+- Kitchen timers shared between the kiosk and the phone (rings on both; start from recipe steps in cooking mode).
+- To-dos and repeating chores with people, on the kiosk's Notes tab and the phone's Lists tab.
+- Fire danger alerts: pop-up on the kiosk and phone notifications for Total Fire Bans and Catastrophic days.
+
 ### 1.1.0
 - Fire danger rating (today and tomorrow) and Total Fire Ban / Catastrophic warnings in the dashboard top bar, on the sleep screen and on the phone app's Home screen.
 - Pluggable fire danger sources; Western Australia via Emergency WA's public feeds.

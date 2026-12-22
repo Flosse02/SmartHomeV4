@@ -8,6 +8,9 @@ import { TabHeader } from '@/components/TabHeader';
 import { Button, Checkbox, Divider, Empty, IconButton, Input, Label, Row, SearchBar, Segmented, T } from '@/components/ui';
 import { useNotes } from '@/features/notes/NotesContext';
 import { NotesView } from '@/features/notes/NotesView';
+import { useTodos } from '@/features/todos/TodosContext';
+import { TodosView } from '@/features/todos/TodosView';
+import { todoStatus, toISO } from '@/features/todos/todos';
 import { formatAmount, formatFraction, parseAmountInput } from '@/features/recipes/ingredients';
 import { parseIngredient } from '@/features/recipes/importer';
 import { useShopping } from '@/features/shopping/ShoppingContext';
@@ -15,22 +18,49 @@ import { MANUAL_SOURCE, ShoppingItem } from '@/features/shopping/shoppingList';
 import { space } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeContext';
 
-type ListView = 'shopping' | 'notes';
+type ListView = 'shopping' | 'todos' | 'notes';
 
-/** The Lists tab: the shopping list, and the kitchen screen's sticky notes. */
+/** The Lists tab: the shopping list, household to-dos, and the kitchen screen's sticky notes. */
 export default function ListsScreen() {
-  const { add } = useLocalSearchParams<{ add?: string }>();
-  const [view, setView] = useState<ListView>('shopping');
-  // The widget's links (smarthome://shopping[?add=…]) always mean the shopping list.
-  const [seenAdd, setSeenAdd] = useState(add);
-  if (add !== seenAdd) {
-    setSeenAdd(add);
+  const { add, view: viewParam } = useLocalSearchParams<{ add?: string; view?: string }>();
+  const [view, setView] = useState<ListView>(viewParam === 'todos' ? 'todos' : 'shopping');
+  // The widget's links (smarthome://shopping[?add=…]) always mean the shopping list;
+  // a to-do reminder opens /shopping?view=todos.
+  const [seen, setSeen] = useState(`${add}|${viewParam}`);
+  if (`${add}|${viewParam}` !== seen) {
+    setSeen(`${add}|${viewParam}`);
     if (add) setView('shopping');
+    else if (viewParam === 'todos') setView('todos');
   }
   const switcher = (
-    <Segmented<ListView> value={view} onChange={setView} options={[{ value: 'shopping', label: 'Shopping' }, { value: 'notes', label: 'Notes' }]} />
+    <Segmented<ListView>
+      value={view}
+      onChange={setView}
+      options={[{ value: 'shopping', label: 'Shopping' }, { value: 'todos', label: 'To-dos' }, { value: 'notes', label: 'Notes' }]}
+    />
   );
-  return view === 'notes' ? <NotesTab switcher={switcher} /> : <ShoppingScreen switcher={switcher} add={add} />;
+  if (view === 'notes') return <NotesTab switcher={switcher} />;
+  if (view === 'todos') return <TodosTab switcher={switcher} />;
+  return <ShoppingScreen switcher={switcher} add={add} />;
+}
+
+function TodosTab({ switcher }: { switcher: React.ReactNode }) {
+  const { db, me } = useTodos();
+  const today = toISO(new Date());
+  const mine = db.todos.filter(t => !t.done && (!me || !t.assignee || t.assignee === me));
+  const late = mine.filter(t => todoStatus(t, today) === 'overdue').length;
+  const now = mine.filter(t => todoStatus(t, today) === 'today').length;
+  const sub = !mine.length ? 'Nothing to do' : [now && `${now} today`, late && `${late} overdue`].filter(Boolean).join(' · ') || `${mine.length} to do`;
+  return (
+    <TodosView
+      header={
+        <View style={{ gap: space.md }}>
+          <TabHeader eyebrow="Lists" title="To-dos" sub={sub} />
+          {switcher}
+        </View>
+      }
+    />
+  );
 }
 
 function NotesTab({ switcher }: { switcher: React.ReactNode }) {

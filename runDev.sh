@@ -14,4 +14,12 @@ URL="http://${LAN_IP:-localhost}:3000/"
     xdg-open "$URL" >/dev/null 2>&1
   fi || echo "Open $URL in a browser"
 ) &
-npm run dev
+# Settings → "Check for updates" pulls, installs and builds, then exits with code 75:
+# start again straight away. Any other exit (Ctrl+C, a crash) ends the script.
+export SMARTHOME_SUPERVISED=1
+while true; do
+  node server.js
+  code=$?
+  [ "$code" -eq 75 ] || exit "$code"
+  echo "Restarting after update..."
+done

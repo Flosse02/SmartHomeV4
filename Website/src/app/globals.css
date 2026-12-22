@@ -5742,3 +5742,257 @@ textarea.pets-input { padding: 10px; resize: vertical; }
   70% { opacity: 1; }
   100% { opacity: 0; }
 }
+/* ============================================
+   NOTES TAB — Shopping | To-dos switch, to-do panel
+   ============================================ */
+.notes-shopping { width: 270px; }
+.notes-side-switch { gap: 4px; justify-content: flex-start; }
+.notes-side-switch button {
+  flex: 1;
+  min-height: 44px;
+  border: 0.5px solid var(--border-default);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.notes-side-switch button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.todo-filter, .todo-editor-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.todo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0.5px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.todo-chip.active { background: var(--accent-glow); border-color: var(--accent); color: var(--text-primary); }
+.todo-chip-x { display: flex; align-items: center; background: none; border: none; color: inherit; cursor: pointer; min-width: 28px; min-height: 28px; justify-content: center; padding: 0; }
+
+.todo-item { align-items: center; gap: 2px; }
+.todo-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: -10px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+.todo-check input { width: 18px; height: 18px; pointer-events: none; }
+.todo-item-body { background: none; border: none; padding: 4px 0; text-align: left; color: inherit; cursor: pointer; min-height: 44px; justify-content: center; }
+.todo-item-meta { color: var(--text-secondary); }
+.todo-item--overdue .todo-item-meta { color: var(--error); }
+.todo-item--today .todo-item-meta { color: var(--accent); }
+.todo-item.checked .todo-item-body span:first-child { text-decoration: line-through; color: var(--text-muted); }
+
+.todo-done-head { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.todo-clear { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px; min-height: 36px; }
+
+.todo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  margin: 4px 0;
+  border-radius: 8px;
+  border: 0.5px solid var(--border-default);
+  background: var(--bg-elevated);
+}
+.todo-editor-title {
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 0.5px solid var(--border-default);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.todo-editor-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); width: 100%; }
+.todo-date {
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 0.5px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  color-scheme: dark light;
+}
+.todo-editor-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.todo-editor-actions button { min-height: 44px; padding: 0 12px; font-size: 13px; }
+
+/* ============================================
+   KITCHEN TIMERS (components/KitchenTimers.tsx)
+   ============================================ */
+.timer-bar {
+  position: fixed;
+  left: 64px; /* clear of Next's dev badge in the corner */
+  bottom: 12px;
+  z-index: 10000; /* above the sleep screen, so a running timer stays in view */
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  max-width: 260px;
+}
+.timer-chip {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  background: rgba(20, 20, 20, 0.92);
+  border: 0.5px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+.timer-chip--paused { opacity: 0.7; }
+.timer-chip-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 4px 6px 14px;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.timer-chip-time { font-family: var(--font-mono); font-size: 20px; font-weight: 700; line-height: 1.1; }
+.timer-chip-label { font-size: 11px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.timer-chip-close { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 48px; background: none; border: none; color: rgba(255, 255, 255, 0.5); cursor: pointer; }
+
+.timer-alarm { z-index: 10002; }
+.timer-alarm-row { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.timer-alarm-actions { display: flex; gap: 10px; }
+
+.timer-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; padding-right: 40px; }
+.timer-quick-btn {
+  min-height: 44px;
+  min-width: 56px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 0.5px solid var(--border-default);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.timer-error { color: var(--error); font-size: 12px; margin-top: 6px; }
+
+.step-timers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.step-timer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent-glow);
+  color: var(--text-primary);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* ============================================
+   FIRE ALERT pop-up (components/FireDanger.tsx)
+   ============================================ */
+.fire-alert-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+}
+.fire-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 80vw;
+  padding: 28px 36px;
+  border-radius: 16px;
+  background: #f4793b;
+  color: #000;
+  text-align: center;
+}
+.fire-alert--severe { background: #ad0909; color: #fff; }
+.fire-alert-title { font-family: var(--font-mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.8; }
+.fire-alert-line { font-size: 26px; font-weight: 700; }
+.fire-alert-area { font-size: 14px; opacity: 0.8; }
+.fire-alert-btn {
+  margin-top: 8px;
+  min-height: 52px;
+  min-width: 140px;
+  border-radius: 10px;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ============================================
+   SETTINGS — Connections, Phone app, Updates (components/settings/SetupSections.tsx)
+   ============================================ */
+.conn-intro { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; line-height: 1.5; }
+.conn { border-bottom: 0.5px solid var(--border-subtle); }
+.conn .conn-head { border-bottom: none; align-items: center; }
+.conn-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.conn-status { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+.conn-status--ok { color: var(--success); }
+.conn-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 16px; }
+.conn-help { font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin: 0; }
+.conn-help a { color: var(--accent); }
+.conn-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-secondary); font-family: var(--font-mono); }
+.conn-input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 0.5px solid var(--border-default);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: var(--font-sans);
+  outline: none;
+}
+.conn-input:focus { border-color: var(--accent); }
+.conn-result { font-size: 12px; color: var(--error); padding: 4px 0; white-space: pre-wrap; }
+.conn-result--ok { color: var(--success); }
+.conn-actions { display: flex; gap: 8px; align-items: center; }
+.conn-actions button, .conn-right .styled-button { min-height: 44px; }
+.conn-address { font-family: var(--font-mono); font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.update-changes { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-secondary); line-height: 1.7; }
+.update-changes code { font-family: var(--font-mono); color: var(--text-tertiary); margin-right: 4px; }
+.update-log {
+  margin-top: 8px;
+  padding: 10px;
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}

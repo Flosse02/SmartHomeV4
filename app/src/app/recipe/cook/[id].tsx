@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Checkbox, Empty, IconButton, Label, Row, T } from '@/components/ui';
 import { scaleAmount } from '@/features/recipes/ingredients';
 import { useRecipes } from '@/features/recipes/RecipesContext';
+import { StepTimers } from '@/features/timers/TimersCard';
 import { radius, space } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeContext';
 
@@ -87,6 +88,7 @@ export default function CookingModeScreen() {
         <View style={{ gap: space.md, paddingVertical: space.sm }}>
           <Label tone="accent">Step {step + 1} of {total}</Label>
           <T size={22} style={{ lineHeight: 32 }}>{recipe.steps[step].text}</T>
+          <StepTimers text={recipe.steps[step].text} recipe={recipe.title} />
         </View>
 
         <Row style={{ flexWrap: 'wrap', justifyContent: 'center' }} gap={6}>

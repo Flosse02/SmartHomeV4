@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { env } from '@/lib/env';
 
-const BASE = env('JELLYFIN_URL')?.replace(/\/$/, '');
-const KEY  = env('JELLYFIN_API_KEY');
+// Read per request, so addresses and keys saved in Settings → Connections apply at once.
+const cfg = () => ({
+  BASE: env('JELLYFIN_URL')?.replace(/\/$/, ''),
+  KEY: env('JELLYFIN_API_KEY'),
+});
 
 export async function GET() {
+  const { BASE, KEY } = cfg();
   if (!BASE || !KEY) {
     return NextResponse.json({
       error: 'Jellyfin not configured',

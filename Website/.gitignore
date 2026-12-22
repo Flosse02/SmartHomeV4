@@ -53,5 +53,19 @@ data/shopping-note.json
 data/google-account.json
 data/google-account.json.tmp
 
-# Uploaded pet photos/receipts (real data)
+# Pets, their uploaded photos/receipts, and sticky notes (real data)
 data/pet-files/
+data/pets.json
+data/pets.json.tmp
+data/notes.json
+data/notes.json.tmp
+
+# Kitchen timers and to-dos (real data)
+data/timers.json
+data/timers.json.tmp
+data/todos.json
+data/todos.json.tmp
+
+# Service addresses and keys saved from Settings → Connections (lib/serverConfig.ts)
+data/config.json
+data/config.json.tmp

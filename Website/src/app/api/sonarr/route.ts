@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from '@/lib/env';
 
-const BASE = env('SONARR_URL')?.replace(/\/$/, '');
-const KEY  = env('SONARR_KEY');
+// Read per request, so addresses and keys saved in Settings → Connections apply at once.
+const cfg = () => ({
+  BASE: env('SONARR_URL')?.replace(/\/$/, ''),
+  KEY: env('SONARR_KEY'),
+});
 
-const headers = () => ({ 'X-Api-Key': KEY!, 'Content-Type': 'application/json' });
+const headers = () => ({ 'X-Api-Key': cfg().KEY, 'Content-Type': 'application/json' });
 
 export async function GET(req: NextRequest) {
+  const { BASE, KEY } = cfg();
   if (!BASE || !KEY) return NextResponse.json({ error: 'Sonarr not configured' }, { status: 503 });
 
   const query = req.nextUrl.searchParams.get('q');
@@ -35,6 +39,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const { BASE, KEY } = cfg();
   if (!BASE || !KEY) return NextResponse.json({ error: 'Sonarr not configured' }, { status: 503 });
 
   try {

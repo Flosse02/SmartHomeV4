@@ -1,5 +1,6 @@
 'use client';
 
+import { StepTimers } from '@/components/KitchenTimers';
 import { useState, useEffect, useCallback, cache } from 'react';
 import { AddIcon, CloseIcon, SearchIcon } from '@/lib/icons';
 import { useSleep } from '@/context/SleepContext';
@@ -107,6 +108,7 @@ function CookingMode({recipe, servings, onClose}: {recipe: Recipe; servings: num
         <div className="recipe-cooking-step">
           <div className="recipe-cooking-step-num">Step {step + 1}</div>
           <div className="recipe-cooking-step-text">{recipe.steps[step].text}</div>
+          <StepTimers text={recipe.steps[step].text} recipe={recipe.title} />
         </div>
 
         <div className="recipe-cooking-nav">

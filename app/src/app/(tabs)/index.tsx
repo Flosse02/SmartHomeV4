@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { TabHeader } from '@/components/TabHeader';
 import { Button, Card, Label, Screen, SearchInput, T } from '@/components/ui';
 import { BinsCard, FireDangerCard, NowPlaying, PetsHalf, QuickControls, RecipeRows, ShoppingHalf, useAttention, WeatherCard } from '@/features/home/cards';
+import { TimersCard } from '@/features/timers/TimersCard';
 import { useServer } from '@/net/ServerContext';
 import { space } from '@/theme/colors';
 
@@ -55,6 +56,8 @@ export default function HomeScreen() {
         <PetsHalf />
         <ShoppingHalf />
       </View>
+
+      <TimersCard />
 
       <NowPlaying />
       <QuickControls />

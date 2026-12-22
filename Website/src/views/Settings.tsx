@@ -11,6 +11,7 @@ import { formatTimezone } from '@/lib/utils/FormatTimeZone';
 import { ToggleSwitch } from '@/components/form/ToggleSwitch';
 import { StyledButton } from '@/components/form/styledButton';
 import { useConfig } from '@/hooks/useConfig';
+import { ConnectionsSection, UpdateSection } from '@/components/settings/SetupSections';
 import { SmartAreaTab, TABS } from '@/components/SmartArea';
 import { MultiSelectPicker } from '@/components/form/multiSelectPicker';
 import { DatePicker } from '@/components/form/DatePicker';
@@ -359,6 +360,8 @@ export default function Settings() {
   return (
     <div className="settings">
       <h1 className="settings-title">Settings</h1>
+
+      <ConnectionsSection />
 
       {/* Appearance */}
       <div className="settings-section">
@@ -773,10 +776,30 @@ export default function Settings() {
               onPress={() => {
                 const haUrl = config?.links.homeAssistant;
                 if (!haUrl) {
-                  alert('Home Assistant URL not configured — set HA_URL in .env.local');
+                  alert('Home Assistant isn’t set up yet: add it under Connections at the top of Settings.');
                   return;
                 }
                 window.open(haUrl, 'home-assistant', 'noopener,noreferrer');
+              }}
+            />
+          </div>
+        </div>
+        <div className="settings-row">
+          <div className="settings-label-wrapper">
+            <span className="settings-label">Jellyfin</span>
+            <span className="settings-hint">Open the full Jellyfin UI</span>
+          </div>
+          <div className="settings-right">
+            <StyledButton
+              placeholder="Open Jellyfin"
+              primaryColour
+              onPress={() => {
+                const url = config?.links.jellyfin;
+                if (!url) {
+                  alert('Jellyfin isn’t set up yet: add it under Connections at the top of Settings.');
+                  return;
+                }
+                window.open(url, 'jellyfin', 'noopener,noreferrer');
               }}
             />
           </div>
@@ -793,7 +816,7 @@ export default function Settings() {
               onPress={() => {
                 const radarrUrl = config?.links.radarr;
                 if (!radarrUrl) {
-                  alert('Radarr URL not configured — set RADARR_URL in .env.local');
+                  alert('Radarr isn’t set up yet: add it under Connections at the top of Settings.');
                   return;
                 }
                 window.open(radarrUrl, 'radarr', 'noopener,noreferrer');
@@ -813,7 +836,7 @@ export default function Settings() {
               onPress={() => {
                 const sonarrUrl = config?.links.sonarr;
                 if (!sonarrUrl) {
-                  alert('Sonarr URL not configured — set SONARR_URL in .env.local');
+                  alert('Sonarr isn’t set up yet: add it under Connections at the top of Settings.');
                   return;
                 }
                 window.open(sonarrUrl, 'sonarr', 'noopener,noreferrer');
@@ -857,6 +880,8 @@ export default function Settings() {
           </div>
         </div>
       </div>
+
+      <UpdateSection />
 
       {/* Save Bar */}
       <div className="settings-save-bar">

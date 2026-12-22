@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { RemindersCard } from '@/features/reminders/RemindersCard';
+import { ServicesCard, UpdatesCard } from '@/features/settings/SettingsCards';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { TabHeader } from '@/components/TabHeader';
@@ -154,6 +155,10 @@ function SettingsForm() {
         </Card>
 
         <Card>
+          <ServicesCard />
+        </Card>
+
+        <Card>
           <Label>Kitchen screen</Label>
           <T size={13} tone="secondary">Send photos to the dashboard’s slideshow.</T>
           <Button title="Slideshow photos" onPress={() => router.push('/slideshow')} disabled={!server} />
@@ -174,6 +179,10 @@ function SettingsForm() {
               { value: 'dark', label: 'Dark' },
             ]}
           />
+        </Card>
+
+        <Card>
+          <UpdatesCard />
         </Card>
 
         <Card>

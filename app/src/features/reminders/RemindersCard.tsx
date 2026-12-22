@@ -9,6 +9,7 @@ import type { ReminderPrefs } from './plan';
 
 const BIN_TIMES = ['17:00', '18:00', '19:00', '20:00', '21:00'];
 const PET_TIMES = ['07:00', '08:00', '09:00', '12:00', '18:00'];
+const TODO_TIMES = ['07:00', '08:00', '09:00', '17:00', '18:00'];
 const label = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: m ? '2-digit' : undefined });
@@ -46,7 +47,7 @@ export function RemindersCard() {
       ]);
     }
   };
-  const anyOn = prefs.bins || prefs.pets || prefs.bookings;
+  const anyOn = prefs.bins || prefs.pets || prefs.bookings || prefs.todos;
 
   return (
     <>
@@ -57,6 +58,12 @@ export function RemindersCard() {
       <ToggleRow title="Pet care due" hint="On the day worming, flea treatment and the like fall due" value={prefs.pets} onChange={v => toggle({ pets: v })} />
       <ToggleRow title="Pet bookings" hint="Before vet and grooming visits (uses each booking’s “remind me” days, else the day before)" value={prefs.bookings} onChange={v => toggle({ bookings: v })} />
       {prefs.pets || prefs.bookings ? <Times label="Pet reminder time" value={prefs.petsTime} options={PET_TIMES} onChange={t => setPrefs({ petsTime: t })} /> : null}
+      <Divider />
+      <ToggleRow title="To-dos and chores" hint="On the day yours (or anyone’s) fall due. Set who you are under Lists → To-dos → People" value={prefs.todos} onChange={v => toggle({ todos: v })} />
+      {prefs.todos ? <Times label="To-do reminder time" value={prefs.todosTime} options={TODO_TIMES} onChange={t => setPrefs({ todosTime: t })} /> : null}
+      <Divider />
+      <ToggleRow title="Kitchen timers" hint="Buzz when a timer ends, including ones started on the kitchen screen" value={prefs.timers} onChange={v => toggle({ timers: v })} />
+      <ToggleRow title="Fire danger alerts" hint="Total Fire Bans today or declared for tomorrow, and Catastrophic days. Checked in the background when the phone can reach the dashboard" value={prefs.fire} onChange={v => toggle({ fire: v })} />
       {anyOn ? (
         <T mono size={11} tone="secondary">
           {permission === 'denied' ? 'Notifications are blocked in phone settings.' : `${scheduled} reminder${scheduled === 1 ? '' : 's'} set for the next 30 days.`}

@@ -53,6 +53,14 @@ export function localDate(d = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// Told about every fresh status (features/fire/fireTask.ts sends alerts from it).
+// A listener list rather than an import, so the two modules don't import each other.
+const listeners = new Set<(s: FireDangerStatus) => void>();
+export function onFireStatus(fn: (s: FireDangerStatus) => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
 // The dashboard caches Emergency WA's feeds for 5 min (their fair-use limit), so
 // polling it more often than that would only return the same answer.
 const REFRESH_MS = 10 * 60_000;
@@ -73,6 +81,7 @@ export function useFireDanger(): FireDangerStatus | null {
       fresh.current = true;
       setStatus(s);
       void setJSON(KEYS.fireDanger, s);
+      listeners.forEach(fn => fn(s));
     } catch {
       // keep the cached status
     }

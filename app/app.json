@@ -75,7 +75,8 @@
         }
       ],
       "./plugins/withArm64Only",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "expo-background-task"
     ],
     "scheme": "smarthome",
     "experiments": {

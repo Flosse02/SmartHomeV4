@@ -6,10 +6,13 @@
 //    booking are skipped: the booking's own reminder covers them.
 //  - Bookings: `remindDays` before (default 1), at the chosen time; on the day
 //    itself if it was booked too late for that.
+//  - To-dos: on the day one falls due, at the chosen time, if it's yours or anyone's
+//    (everyone's when this phone hasn't said who it belongs to).
 // Only the next HORIZON_DAYS are scheduled; the app refreshes the plan every
 // time it opens or the data changes.
 import { binLabel, upcomingBinDays, type Bin } from '@/features/home/bins';
 import { addDays, dueDateOf, formatTime, logTypeLabel, parseISO, toISO, type PetsDb } from '@/features/pets/types';
+import type { TodosDb } from '@/features/todos/todos';
 
 export type ReminderPrefs = {
   bins: boolean;
@@ -17,8 +20,15 @@ export type ReminderPrefs = {
   pets: boolean;        // care items falling due
   bookings: boolean;    // vet / grooming bookings
   petsTime: string;     // HH:MM for both pet kinds
+  todos: boolean;       // to-dos and chores falling due
+  todosTime: string;    // HH:MM
+  timers: boolean;      // kitchen timers going off (incl. ones started on the kitchen screen)
+  fire: boolean;        // total fire bans and Catastrophic days (features/fire)
 };
-export const DEFAULT_PREFS: ReminderPrefs = { bins: false, binsTime: '19:00', pets: false, bookings: false, petsTime: '09:00' };
+export const DEFAULT_PREFS: ReminderPrefs = {
+  bins: false, binsTime: '19:00', pets: false, bookings: false, petsTime: '09:00',
+  todos: false, todosTime: '08:00', timers: true, fire: false,
+};
 
 export type Reminder = { at: Date; title: string; body: string; url: string };
 
@@ -36,7 +46,7 @@ function list(names: string[]) {
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-export function planReminders(prefs: ReminderPrefs, bins: Bin[], pets: PetsDb, now = new Date()): Reminder[] {
+export function planReminders(prefs: ReminderPrefs, bins: Bin[], pets: PetsDb, todos: TodosDb, me: string, now = new Date()): Reminder[] {
   const out: Reminder[] = [];
   const today = toISO(now);
   const until = addDays(today, HORIZON_DAYS);
@@ -78,6 +88,23 @@ export function planReminders(prefs: ReminderPrefs, bins: Bin[], pets: PetsDb, n
         lead = 'today';
       }
       out.push({ at: fire, title: `${petName(a.petId)}: ${kind} ${lead}`, body: `${kind}${when}${where}`, url: '/pets' });
+    }
+  }
+
+  if (prefs.todos) {
+    const due = new Map<string, string[]>(); // date → titles
+    for (const t of todos.todos) {
+      if (t.done || !t.due || t.due < today || t.due > until) continue;
+      if (me && t.assignee && t.assignee !== me) continue;
+      due.set(t.due, [...(due.get(t.due) ?? []), t.title]);
+    }
+    for (const [date, titles] of due) {
+      out.push({
+        at: at(date, prefs.todosTime),
+        title: titles.length === 1 ? `To do today: ${titles[0]}` : `${titles.length} things to do today`,
+        body: titles.length === 1 ? 'Tick it off in Lists → To-dos.' : list(titles),
+        url: '/shopping?view=todos',
+      });
     }
   }
 

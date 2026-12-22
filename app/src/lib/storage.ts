@@ -19,6 +19,11 @@ export const KEYS = {
   notes: 'notes_cache',
   notesOutbox: 'notes_outbox',
   reminderPrefs: 'reminder_prefs',
+  fireAlerted: 'fire_alerted',
+  timers: 'timers_cache',
+  todos: 'todos_cache',
+  todosOutbox: 'todos_outbox',
+  todoMe: 'todo_me',
   lastSync: 'last_sync',
 } as const;
 

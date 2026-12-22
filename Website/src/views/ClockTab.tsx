@@ -5,7 +5,9 @@ import { InputBar } from '@/components/form/inputBar';
 import { ToggleSwitch } from '@/components/form/ToggleSwitch';
 import { AddIcon, AlarmIcon, CloseIcon } from '@/lib/icons';
 import { useEffect, useState, useRef, useCallback } from 'react';
-import * as Tone from 'tone';
+import { useBeeping } from '@/lib/beep';
+import { useTimers } from '@/hooks/useTimers';
+import { formatDuration, formatLeft, isRinging, timeLeft } from '@/lib/timers';
 import { StyledButton } from '@/components/form/styledButton';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -19,25 +21,10 @@ interface Alarm {
   days: number[];
 }
 
-interface TimerEntry {
-  id: string;
-  label: string;
-  totalSeconds: number;
-  remaining: number;
-  running: boolean;
-  done: boolean;
-}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function pad(n: number) { return String(n).padStart(2, '0'); }
-
-function fmtDuration(s: number) {
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
-}
 
 function fmtStopwatch(ms: number) {
   const h  = Math.floor(ms / 3_600_000);
@@ -63,57 +50,6 @@ function SectionHeader({ children, action }: { children: React.ReactNode; action
       {action}
     </div>
   );
-}
-
-// ── Beeping ───────────────────────────────────────────────────────────────────
-
-async function playBeep() {
-  await Tone.start();
-  const synth = new Tone.Synth({
-    oscillator: { type: 'sine' },
-    envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.1 },
-  }).toDestination();
-  synth.triggerAttackRelease('A5', '0.3');
-}
-
-async function startAlarmLoop(): Promise<() => void> {
-  await Tone.start();
-  const synth = new Tone.Synth({
-    oscillator: { type: 'sine' },
-    envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 },
-  }).toDestination();
-
-  const loop = new Tone.Loop(time => {
-    synth.triggerAttackRelease('A5', '0.2', time);
-  }, '0.8'); // every 0.8 seconds
-
-  Tone.getTransport().start();
-  loop.start(0);
-
-  return () => {
-    loop.stop();
-    loop.dispose();
-    synth.dispose();
-    Tone.getTransport().stop();
-  };
-}
-
-function useBeeping() {
-  const stopRef = useRef<(() => void) | null>(null);
-
-  const start = useCallback(async () => {
-    stopRef.current?.(); // stop any existing
-    stopRef.current = await startAlarmLoop();
-  }, []);
-
-  const stop = useCallback(() => {
-    stopRef.current?.();
-    stopRef.current = null;
-  }, []);
-
-  useEffect(() => () => stop(), []);
-
-  return { startBeeping: start, stopBeeping: stop };
 }
 
 function AlarmNotification({ hour, min, sec, label, onDismiss }: {
@@ -292,50 +228,27 @@ function AlarmsSection({ timezone }: { timezone?: string }) {
 }
 
 // ── Timers ────────────────────────────────────────────────────────────────────
+// Shared with the phone app (hooks/useTimers → /api/timers): a timer started here
+// counts down on the phone too, and the other way round. When one goes off,
+// <TimerAlarm> (mounted once for the whole page) rings, whichever tab is open.
+
+const QUICK_MINUTES = [1, 3, 5, 10, 15, 20, 30, 45, 60];
 
 function TimersSection() {
-  const [firingTimer, setFiringTimer] = useState<TimerEntry | null>(null);
-  const beepIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const { timers, now, start, pause, resume, cancel } = useTimers();
   const [adding,  setAdding]  = useState(false);
-  const [timers, setTimers] = useState<TimerEntry[]>([]);
   const [h, setH] = useState(0);
-  const [m, setM] = useState(0);
-  const [s, setS] = useState(5);
+  const [m, setM] = useState(5);
+  const [s, setS] = useState(0);
   const [label, setLabel] = useState('');
-  const { startBeeping, stopBeeping } = useBeeping();
-  
+  const [error, setError] = useState<string | null>(null);
 
-  const dismissTimer = () => {
-    stopBeeping();
-    setFiringTimer(null);
+  const add = async (ms: number) => {
+    if (ms <= 0) return;
+    const err = await start(ms, label);
+    setError(err);
+    if (!err) { setAdding(false); setLabel(''); }
   };
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setTimers(prev => prev.map(t => {
-        if (!t.running || t.done) return t;
-        const next = t.remaining - 1;
-        if (next <= 0) {
-          setFiringTimer(t);
-          startBeeping();
-          return { ...t, remaining: 0, running: false, done: true };
-        }
-        return { ...t, remaining: next };
-      }));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [startBeeping]);
-
-  const add = () => {
-    const total = h * 3600 + m * 60 + s;
-    setAdding(false);
-    if (total <= 0) return;
-    setTimers(prev => [...prev, { id: crypto.randomUUID(), label, totalSeconds: total, remaining: total, running: false, done: false }]);
-    setLabel('');
-  };
-
-  const patch = (id: string, p: Partial<TimerEntry>) =>
-    setTimers(prev => prev.map(t => t.id === id ? { ...t, ...p } : t));
 
   return (
     <div>
@@ -348,74 +261,63 @@ function TimersSection() {
 
       {adding && (
         <div className="clock-card" style={{ marginBottom: 8 }}>
-          <button
-            className='close-button'
-            onClick={() => setAdding(false)}
-          >
-          <CloseIcon /></button>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <TimePicker
-              hour={h}
-              minute={m}
-              second={s}
-              onHourChange={setH}
-              onMinuteChange={setM}
-              onSecondChange={setS}
-            />
-            <div style={{ flex: 1 }}>
-              <InputBar placeholder="Label" value={label}
-                onChange={v => setLabel(v)}
-              />
-            </div>
-            <button className="edit-save" onClick={add}>Add</button>
+          <button className='close-button' onClick={() => setAdding(false)}><CloseIcon /></button>
+          <div className="timer-quick">
+            {QUICK_MINUTES.map(min => (
+              <button key={min} className="timer-quick-btn" onClick={() => add(min * 60_000)}>{formatDuration(min * 60_000)}</button>
+            ))}
           </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <TimePicker hour={h} minute={m} second={s} onHourChange={setH} onMinuteChange={setM} onSecondChange={setS} />
+            <div style={{ flex: 1 }}>
+              <InputBar placeholder="Label (optional)" value={label} onChange={v => setLabel(v)} />
+            </div>
+            <button className="edit-save" onClick={() => add((h * 3600 + m * 60 + s) * 1000)}>Start</button>
+          </div>
+          {error && <div className="timer-error">{error}</div>}
         </div>
       )}
 
       {timers.length === 0 && !adding && (
-        <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, padding: '16px 0' }}>No timers set</div>
+        <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, padding: '16px 0' }}>
+          No timers running. Start one here, in cooking mode or on the phone.
+        </div>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {timers.map(t => {
-          const pct = t.totalSeconds > 0 ? t.remaining / t.totalSeconds : 0;
+          const left = timeLeft(t, now);
+          const done = isRinging(t, now);
+          const paused = t.endsAt == null;
+          const pct = t.durationMs > 0 ? left / t.durationMs : 0;
           return (
             <div key={t.id} className="clock-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ flex: 1 }}>
-                  {t.label && <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginBottom: 2 }}>{t.label}</div>}
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 700, color: t.done ? 'var(--accent)' : 'var(--text-primary)' }}>
-                    {t.done ? 'Done!' : fmtDuration(t.remaining)}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {t.label}{paused ? ' · paused' : ''}
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 700, color: done ? 'var(--accent)' : 'var(--text-primary)' }}>
+                    {done ? 'Done!' : formatLeft(left)}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  {!t.done && (
-                    <button className={t.running ? 'edit-save' : 'button'} onClick={() => patch(t.id, { running: !t.running })}>
-                      {t.running ? 'Pause' : 'Start'}
+                  {!done && (
+                    <button className={paused ? 'button' : 'edit-save'} onClick={() => (paused ? resume(t.id) : pause(t.id))}>
+                      {paused ? 'Resume' : 'Pause'}
                     </button>
                   )}
-                  <button className="edit-cancel" onClick={() => patch(t.id, { remaining: t.totalSeconds, running: false, done: false })}>Reset</button>
-                  <button onClick={() => setTimers(prev => prev.filter(x => x.id !== t.id))}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 15 }}><CloseIcon /></button>
+                  <button onClick={() => cancel(t.id)} aria-label={`Cancel ${t.label}`}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 15, minWidth: 44, minHeight: 44 }}><CloseIcon /></button>
                 </div>
               </div>
               <div style={{ height: 2, background: 'var(--border-subtle)', borderRadius: 2 }}>
-                <div style={{ height: '100%', width: `${pct * 100}%`, background: t.done ? 'var(--accent)' : 'var(--accent)', borderRadius: 2, transition: 'width 1s linear', opacity: t.done ? 1 : 0.6 }} />
+                <div style={{ height: '100%', width: `${pct * 100}%`, background: 'var(--accent)', borderRadius: 2, transition: 'width 0.25s linear', opacity: done ? 1 : 0.6 }} />
               </div>
             </div>
           );
         })}
       </div>
-
-      {firingTimer && (
-        <AlarmNotification
-          hour={h}
-          min={m}
-          sec={s}
-          label={firingTimer.label || 'Timer done!'}
-          onDismiss={dismissTimer}
-        />
-      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { AddIcon, CloseIcon } from '@/lib/icons';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { ShoppingNote, ShoppingItem } from '@/app/types/shoppingNote';
 import { useNotes } from '@/hooks/useNotes';
+import TodoPanel from '@/components/TodoPanel';
 import type { StickyNote as SharedNote } from '@/lib/notes';
 
 // Sticky notes are stored on the server and shared with the phone app (hooks/useNotes).
@@ -33,6 +34,10 @@ export default function Notes() {
         }
     );
     const [topZ, setTopZ] = useState(10);
+    // Left panel: the shopping list or the household to-dos (remembered per browser).
+    const [side, setSide] = useState<'shopping' | 'todos'>(() =>
+        typeof window !== 'undefined' && localStorage.getItem('notes-side') === 'todos' ? 'todos' : 'shopping');
+    useEffect(() => { localStorage.setItem('notes-side', side); }, [side]);
     const boardRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -157,9 +162,11 @@ export default function Notes() {
     return (
         <div className="notes">
             <div className="notes-shopping">
-                <div className="notes-shopping-header">
-                    <span className="notes-shopping-title">Shopping</span>
+                <div className="notes-shopping-header notes-side-switch">
+                    <button className={side === 'shopping' ? 'active' : ''} onClick={() => setSide('shopping')}>Shopping</button>
+                    <button className={side === 'todos' ? 'active' : ''} onClick={() => setSide('todos')}>To-dos</button>
                 </div>
+                {side === 'todos' ? <TodoPanel /> : <>
 
                 <div className="notes-shopping-list">
                     {shoppingNote.items.map(item => (
@@ -191,6 +198,7 @@ export default function Notes() {
                     />
                     <button onClick={addShoppingItem}><AddIcon /></button>
                 </div>
+                </>}
             </div>
 
             <div className="notes-main">

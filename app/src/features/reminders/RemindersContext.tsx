@@ -5,13 +5,13 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { syncFireTask } from '@/features/fire/fireTask';
 import { useBins } from '@/features/home/bins';
 import { usePets } from '@/features/pets/PetsContext';
+import { useTodos } from '@/features/todos/TodosContext';
 import { getJSON, KEYS, setJSON } from '@/lib/storage';
+import { cancelScheduled, CHANNELS, ensurePermission, isReminderId } from './notify';
 import { DEFAULT_PREFS, planReminders, type ReminderPrefs } from './plan';
-
-const CHANNEL = 'reminders';
 
 // Show reminders even while the app is open.
 Notifications.setNotificationHandler({
@@ -28,24 +28,10 @@ type RemindersContextType = {
 
 const RemindersContext = createContext<RemindersContextType | null>(null);
 
-async function ensurePermission(): Promise<boolean> {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Reminders',
-      description: 'Bin nights, pet care and bookings',
-      // eslint-disable-next-line import/namespace -- exported via `export *`, which the lint plugin can't follow
-      importance: Notifications.AndroidImportance.HIGH,
-    });
-  }
-  const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  if (!current.canAskAgain) return false;
-  return (await Notifications.requestPermissionsAsync()).granted;
-}
-
 export function RemindersProvider({ children }: { children: React.ReactNode }) {
   const { db, day } = usePets();
   const bins = useBins();
+  const { db: todos, me } = useTodos();
   const [prefs, setPrefsState] = useState<ReminderPrefs>(DEFAULT_PREFS);
   const [loaded, setLoaded] = useState(false);
   const [scheduled, setScheduled] = useState(0);
@@ -63,7 +49,7 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPrefs = useCallback(async (patch: Partial<ReminderPrefs>) => {
-    const turningOn = (['bins', 'pets', 'bookings'] as const).some(k => patch[k] === true);
+    const turningOn = (['bins', 'pets', 'bookings', 'todos', 'timers', 'fire'] as const).some(k => patch[k] === true);
     if (turningOn) {
       const ok = await ensurePermission();
       setPermission(ok ? 'granted' : 'denied');
@@ -80,19 +66,19 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
   // Rebuild the schedule when anything it depends on changes (and at midnight, via `day`).
   useEffect(() => {
     if (!loaded) return;
-    const plan = planReminders(prefs, bins, db);
+    const plan = planReminders(prefs, bins, db, todos, me);
     const key = JSON.stringify(plan.map(r => [r.at.getTime(), r.title, r.body]));
     if (key === lastPlan.current) return;
     const t = setTimeout(async () => {
       lastPlan.current = key;
       try {
-        await Notifications.cancelAllScheduledNotificationsAsync();
+        await cancelScheduled(isReminderId); // timers and fire alerts keep theirs
         if (!plan.length) return setScheduled(0);
         if (!(await Notifications.getPermissionsAsync()).granted) return setScheduled(0);
         for (const r of plan) {
           await Notifications.scheduleNotificationAsync({
             content: { title: r.title, body: r.body, data: { url: r.url } },
-            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
+            trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNELS.reminders },
           });
         }
         setScheduled(plan.length);
@@ -102,7 +88,12 @@ export function RemindersProvider({ children }: { children: React.ReactNode }) {
       }
     }, 1500); // let a burst of data updates settle first
     return () => clearTimeout(t);
-  }, [loaded, prefs, bins, db, day]);
+  }, [loaded, prefs, bins, db, todos, me, day]);
+
+  // Fire alerts also need checking while the app is closed: a background task does that.
+  useEffect(() => {
+    if (loaded) void syncFireTask(prefs.fire).catch(e => console.warn('[fire] background task', e));
+  }, [loaded, prefs.fire]);
 
   // Tapping a reminder opens the screen it's about.
   useEffect(() => {

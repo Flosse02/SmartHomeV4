@@ -1,16 +1,21 @@
 import GoogleProvider from "next-auth/providers/google";
 import type { NextAuthOptions } from "next-auth";
 import { saveGoogleAccount } from "@/lib/googleAccount";
+import { env } from "@/lib/env";
+import { ensureAuthSecret } from "@/lib/serverConfig";
 
 // Sign-in only works at http://localhost:3000 on the Pi (Google refuses a LAN IP
 // as a redirect). The tokens go straight to the server-side store in
 // lib/googleAccount.ts, which every device's calendar uses; the browser session
 // cookie carries no Google tokens.
-export const authOptions: NextAuthOptions = {
+// Built per request (route.ts) so a Google client id/secret saved in Settings →
+// Connections works straight away; the session secret is made on first use.
+export const authOptions = (): NextAuthOptions => ({
+  secret: ensureAuthSecret(),
   providers: [
     GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      clientId: env('GOOGLE_CLIENT_ID'),
+      clientSecret: env('GOOGLE_CLIENT_SECRET'),
       authorization: {
         params: {
           access_type: "offline",
@@ -36,4 +41,4 @@ export const authOptions: NextAuthOptions = {
       return rest;
     },
   },
-};
+});

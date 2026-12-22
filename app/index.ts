@@ -5,4 +5,7 @@ import 'expo-router/entry';
 import { registerWidgetTaskHandler } from 'react-native-android-widget';
 import { shoppingWidgetTask } from '@/features/shopping/widget/widgetTask';
 
+// Defines the background fire danger check (expo-task-manager wants it at startup).
+import '@/features/fire/fireTask';
+
 registerWidgetTaskHandler(shoppingWidgetTask);

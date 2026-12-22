@@ -13,9 +13,10 @@ import { SOLAR_ENTITIES } from './solar';
 import { env } from './env';
 import type { HaDevice, HaDeviceType, HaSnapshot, HaUpdateMessage, SolarReading } from './haTypes';
 
-export const HA_URL = env('HA_URL').replace(/\/+$/, '');
-const HA_TOKEN = env('HA_TOKEN');
-export const haConfigured = () => !!HA_URL && !!HA_TOKEN;
+// Read each time (not once at startup), so an address/token saved in Settings → Connections applies.
+const haUrl = () => env('HA_URL').replace(/\/+$/, '');
+const haToken = () => env('HA_TOKEN');
+export const haConfigured = () => !!haUrl() && !!haToken();
 
 const DOMAINS = ['light', 'media_player', 'camera', 'person'];
 const SOLAR_IDS = new Set<string>(Object.values(SOLAR_ENTITIES));
@@ -59,16 +60,34 @@ class Bridge {
     });
   }
 
+  /** Drop the connection and start again with the current address/token (after Settings → Connections). */
+  restart() {
+    const old = this.ws;
+    this.ws = null; // so its close handler doesn't schedule a retry of its own
+    old?.close();
+    this.states.clear();
+    if (this.connected) { this.connected = false; this.broadcastStatus(); }
+    this.retryMs = 2000;
+    this.connect();
+  }
+
   private connect() {
     if (!haConfigured()) return;
-    const ws = new WebSocket(`${HA_URL.replace(/^http/, 'ws')}/api/websocket`);
+    const token = haToken();
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(`${haUrl().replace(/^http/, 'ws')}/api/websocket`);
+    } catch (e) {
+      console.warn('[ha] bad address:', e instanceof Error ? e.message : e);
+      return;
+    }
     this.ws = ws;
 
     ws.on('message', async raw => {
       let msg: any;
       try { msg = JSON.parse(String(raw)); } catch { return; }
 
-      if (msg.type === 'auth_required') { ws.send(JSON.stringify({ type: 'auth', access_token: HA_TOKEN })); return; }
+      if (msg.type === 'auth_required') { ws.send(JSON.stringify({ type: 'auth', access_token: token })); return; }
       if (msg.type === 'auth_invalid') { console.warn('[ha] auth rejected:', msg.message); ws.close(); return; }
       if (msg.type === 'auth_ok') { void this.onAuthed(); return; }
       if (msg.type === 'result' && this.pending.has(msg.id)) {
@@ -235,7 +254,13 @@ export function bridge(): Bridge {
   return g.__haBridge;
 }
 
+/** Reconnect to Home Assistant with whatever is configured now. */
+export function restartHaBridge() {
+  if (g.__haBridge) g.__haBridge.restart();
+  else bridge();
+}
+
 /** Authenticated GET to HA's REST API (camera snapshots, artwork). */
 export function haGet(path: string) {
-  return fetch(`${HA_URL}${path}`, { headers: { Authorization: `Bearer ${HA_TOKEN}` }, cache: 'no-store' });
+  return fetch(`${haUrl()}${path}`, { headers: { Authorization: `Bearer ${haToken()}` }, cache: 'no-store' });
 }

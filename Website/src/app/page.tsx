@@ -8,6 +8,8 @@ import type { CalendarEvent, NowPlaying } from '@/components/kiosk/types';
 import { useDevices } from '@/hooks/useDevices';
 import { SleepProvider } from '@/context/SleepContext';
 import { useGoogleAccount } from '@/hooks/useGoogleAccount';
+import { TimerAlarm, TimerBar } from '@/components/KitchenTimers';
+import { FireAlert } from '@/components/FireDanger';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<SmartAreaTab>('Pictures');
@@ -105,6 +107,9 @@ return (
             </>
           )}
         </main>
+        <TimerBar />
+        <TimerAlarm />
+        <FireAlert />
       </KioskSleepMode>
     </SleepProvider>
   );
