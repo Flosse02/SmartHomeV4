@@ -148,7 +148,7 @@ export function FireDangerCard() {
       </Row>
       {bans.length ? (
         bans.map((b, i) => (
-          <T key={`${b.kind}-${i}`} size={16} weight="semibold" tone="error" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          <T key={`${b.kind}-${i}`} size={16} weight="semibold" tone="error" style={{ textTransform: 'uppercase', letterSpacing: 0.5, alignSelf: 'center' }}>
             {banLabel(b.kind)}
             {b.kind !== 'catastrophic' && b.detail && b.detail.toLowerCase() !== 'all day' ? ` · ${b.detail}` : ''}
           </T>
@@ -159,7 +159,9 @@ export function FireDangerCard() {
       {current && f.upcomingBans.length ? (
         <T mono size={12} tone="error" weight="semibold">Total Fire Ban tomorrow</T>
       ) : null}
-      <T mono size={10} tone="tertiary" numberOfLines={1}>{where}{f.error ? ' · feed unavailable' : ''}</T>
+      <T mono size={10} tone="tertiary" numberOfLines={1} style={{ alignSelf: 'center' }}>
+        {where}{f.error ? ' · feed unavailable' : ''}
+      </T>
     </Card>
   );
 }

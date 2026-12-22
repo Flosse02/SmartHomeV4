@@ -81,9 +81,8 @@ export function FireDanger({ variant = 'topbar' }: { variant?: 'topbar' | 'sleep
             <RatingPill rating={data.today.rating} />
             {data.tomorrow.rating && (
               <span className="fire-danger-tomorrow">
-                Tmrw{' '}
-                <span className="fire-danger-dot" style={{ background: ratingColors(data.tomorrow.rating).bg }} />
-                {data.tomorrow.rating}
+                | Tomorrow: {' '}
+                <RatingPill rating={data.tomorrow.rating} />
                 {data.upcomingBans.length > 0 && <span className="fire-danger-upcoming"> · TFB</span>}
               </span>
             )}

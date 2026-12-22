@@ -59,15 +59,6 @@ export default function HomeScreen() {
       <NowPlaying />
       <QuickControls />
 
-      <SearchInput
-        value={search}
-        onChangeText={setSearch}
-        onSubmitEditing={runSearch}
-        placeholder="Search recipes"
-        accessibilityLabel="Search recipes"
-        style={{ marginTop: space.sm }}
-      />
-      <RecipeRows />
     </Screen>
   );
 }

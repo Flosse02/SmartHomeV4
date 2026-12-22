@@ -25,7 +25,7 @@ export interface Bin {
 const BIN_TYPES: { value: string; label: string; color: string }[] = [
   { value: 'general', label: 'General Waste', color: '#e5484d' },
   { value: 'recycling', label: 'Recycling', color: '#f5c518' },
-  { value: 'organic', label: 'Organic / Green', color: '#46a758' },
+  { value: 'organic', label: 'Green Waste', color: '#46a758' },
   { value: 'glass', label: 'Glass', color: '#8e4ec6' },
   { value: 'other', label: 'Other', color: '#8b8d98' },
 ];
