@@ -1,28 +1,35 @@
 'use client';
 
-import { useState, useRef, JSX } from 'react';
+import { useEffect, useState, JSX } from 'react';
 import { CloseIcon, FolderIcon, UpArrowIcon } from '@/lib/icons';
 
 interface BrowseEntry { name: string; path: string; }
 interface BrowseResult { path: string; parent: string; entries: BrowseEntry[]; }
 
-function FolderBrowser({ onSelect, onClose }: { onSelect: (p: string) => void; onClose: () => void }) {
+function FolderBrowser({ start, onSelect, onClose }: { start?: string; onSelect: (p: string) => void; onClose: () => void }) {
   const [current, setCurrent] = useState<BrowseResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const browse = async (dir: string) => {
     setLoading(true);
     try {
       const res  = await fetch(`/api/browse?path=${encodeURIComponent(dir)}`);
       const data = await res.json();
-      if (!data.error) setCurrent(data);
+      if (data.error) setError(`Can't open ${dir}`);
+      else { setCurrent(data); setError(''); }
+    } catch {
+      setError('Can’t reach the dashboard');
     } finally {
       setLoading(false);
     }
   };
 
-  // Load root on first open
-  if (!current && !loading) browse('/');
+  // Open at the folder already typed in, else the home folder.
+  useEffect(() => {
+    const t = setTimeout(() => { void browse(start || '~'); }, 0);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="folder-browser-backdrop" onClick={onClose}>
@@ -38,6 +45,7 @@ function FolderBrowser({ onSelect, onClose }: { onSelect: (p: string) => void; o
             </div>
           )}
           {loading && <div className="folder-browser-loading">Loading…</div>}
+          {error && <div className="folder-browser-loading">{error}{!current && <> · <button type="button" className="folder-browser-select" onClick={() => browse('/')}>Start at /</button></>}</div>}
           {current?.entries.map(e => (
             <div key={e.path} className="folder-browser-item" onClick={() => browse(e.path)}>
               <i className="ti ti-folder" aria-hidden="true" />
@@ -47,7 +55,7 @@ function FolderBrowser({ onSelect, onClose }: { onSelect: (p: string) => void; o
         </div>
         <div className="folder-browser-footer">
           <button className="folder-browser-select" onClick={() => { if (current) { onSelect(current.path); onClose(); } }}>
-            Select "{current?.path.split('/').pop() || '/'}"
+            Select &ldquo;{current?.path.split('/').pop() || '/'}&rdquo;
           </button>
         </div>
       </div>
@@ -72,7 +80,6 @@ interface InputBarProps {
 export function InputBar({ placeholder, fileExplorer, value, type, suffix, prefix, min, max, onChange, onKeyDown, style }: InputBarProps) {
   const [showBrowser, setShowBrowser] = useState(false);
 
-  console.log('InputBar', { placeholder, fileExplorer, value, type, suffix, prefix, min, max, onChange, onKeyDown, style });
   return (
     <>
       <div className="input-wrapper" style={{ paddingRight: 4, ...style }}>
@@ -94,7 +101,7 @@ export function InputBar({ placeholder, fileExplorer, value, type, suffix, prefi
         )}
       </div>
       {showBrowser && (
-        <FolderBrowser onSelect={onChange} onClose={() => setShowBrowser(false)} />
+        <FolderBrowser start={typeof value === 'string' ? value : ''} onSelect={onChange} onClose={() => setShowBrowser(false)} />
       )}
     </>
   );

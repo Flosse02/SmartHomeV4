@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { TabHeader } from '@/components/TabHeader';
-import { Button, Card, Label, Screen, SearchInput, T } from '@/components/ui';
-import { BinsCard, FireDangerCard, NowPlaying, PetsHalf, QuickControls, RecipeRows, ShoppingHalf, useAttention, WeatherCard } from '@/features/home/cards';
+import { Button, Card, Label, Screen, T } from '@/components/ui';
+import { BinsCard, FireDangerCard, NowPlaying, WarningsCard, PetsHalf, QuickControls, ShoppingHalf, useAttention, WeatherCard } from '@/features/home/cards';
 import { TimersCard } from '@/features/timers/TimersCard';
 import { useServer } from '@/net/ServerContext';
 import { space } from '@/theme/colors';
@@ -26,15 +26,8 @@ function useNow(intervalMs = 15000) {
 
 export default function HomeScreen() {
   const { server, loaded } = useServer();
-  const [search, setSearch] = useState('');
   const now = useNow(60_000);
   const attention = useAttention(now);
-
-  const runSearch = () => {
-    const q = search.trim();
-    router.push({ pathname: '/recipes', params: { q } });
-    setSearch('');
-  };
 
   return (
     <Screen>
@@ -49,6 +42,7 @@ export default function HomeScreen() {
       ) : null}
 
       <WeatherCard />
+      <WarningsCard />
       <FireDangerCard />
       <BinsCard />
 

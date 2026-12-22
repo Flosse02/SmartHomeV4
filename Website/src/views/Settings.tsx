@@ -9,10 +9,10 @@ import { useTheme } from '@/context/ThemeContext';
 import GoogleAuthButton from '@/components/form/GoogleAuthButton';
 import { formatTimezone } from '@/lib/utils/FormatTimeZone';
 import { ToggleSwitch } from '@/components/form/ToggleSwitch';
-import { StyledButton } from '@/components/form/styledButton';
-import { useConfig } from '@/hooks/useConfig';
-import { ConnectionsSection, UpdateSection } from '@/components/settings/SetupSections';
+import { BackupSection, ConnectionsSection, UpdateSection } from '@/components/settings/SetupSections';
 import { SmartAreaTab, TABS } from '@/components/SmartArea';
+import { openSetupGuide } from '@/components/SetupGuide';
+import { WARNING_STATES } from '@/lib/weatherWarningTypes';
 import { MultiSelectPicker } from '@/components/form/multiSelectPicker';
 import { DatePicker } from '@/components/form/DatePicker';
 import { type Bin, BIN_TYPES, binColor, binLabel, binsOn, isCollectionDay, nextCollectionDates, toISODate } from '@/lib/bins';
@@ -43,7 +43,6 @@ function areaOptions(names: string[] | undefined, current: string) {
 export default function Settings() {
   const { theme, setTheme: setThemeContext, resolvedTheme } = useTheme();
   
-  const config = useConfig();
   const [layout,         setLayout]         = useState('Default');
   const [mainPage,       setMainPage]       = useState('Pictures');
   const [availablePages, setAvailablePages] = useState<string[]>(TABS);
@@ -56,6 +55,9 @@ export default function Settings() {
   const [longitude,      setLongitude]      = useState<number | null>(null);
   const [musicLocation,  setMusicLocation]  = useState('');
   const [photoLocation,  setPhotoLocation]  = useState('');
+  const [backupFolder,   setBackupFolder]   = useState('');
+  const [warningState,   setWarningState]   = useState('');
+  const [saveError,      setSaveError]      = useState('');
   const [slideshowTimer, setSlideshowTimer] = useState('5');
   const [idleTimeout,    setIdleTimeout]    = useState('10');
   const [timeZone,       setTimeZone]       = useState('');
@@ -84,6 +86,8 @@ export default function Settings() {
         setLongitude(s.longitude ?? null);
         setMusicLocation(s.musicLocation ?? '');
         setPhotoLocation(s.photoLocation ?? '');
+        setBackupFolder(s.backupFolder ?? '');
+        setWarningState(s.weatherWarnings?.state ?? '');
         setSlideshowTimer(s.slideshowTimer ?? '5');
         setIdleTimeout(s.idleTimeout ?? '10');
         setTempUnits(s.tempUnits ?? '°C');
@@ -99,6 +103,16 @@ export default function Settings() {
       });
   }, [setThemeContext]);
 
+  // "Set up" in the setup guide: page.tsx shows this tab, then scroll to the section.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      setTimeout(() => document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    };
+    window.addEventListener('open-settings', onOpen);
+    return () => window.removeEventListener('open-settings', onOpen);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/fire-danger/areas?provider=${encodeURIComponent(fireProvider)}`)
@@ -111,7 +125,8 @@ export default function Settings() {
 
   const save = async () => {
     setSaving(true);
-    await fetch('/api/settings', {
+    setSaveError('');
+    const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -123,6 +138,8 @@ export default function Settings() {
         bins,
         musicLocation, 
         photoLocation, 
+        backupFolder,
+        weatherWarnings: { state: warningState },
         slideshowTimer, 
         idleTimeout,
         theme,
@@ -135,6 +152,11 @@ export default function Settings() {
       }),
     });
     setSaving(false);
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      setSaveError(e.error ?? `Couldn't save (${res.status})`);
+      return;
+    }
     setDirty(false);
     setSaved(true);
     window.dispatchEvent(new CustomEvent('settings-changed'));
@@ -208,6 +230,11 @@ export default function Settings() {
     { value: '°F', label: '°F' },
   ];
 
+  const warningStateOptions = [
+    { value: '',    label: 'Automatic (WA with the fire area)' },
+    ...WARNING_STATES.map(st => ({ value: st, label: st === 'NSW' ? 'NSW and ACT' : st })),
+    { value: 'off', label: 'Off' },
+  ];
   const weatherSpeedOptions = [
     { value: 'km/h',  label: 'km/h'  },
     { value: 'mph', label: 'mph' },
@@ -359,9 +386,12 @@ export default function Settings() {
 
   return (
     <div className="settings">
-      <h1 className="settings-title">Settings</h1>
+      <h1 className="settings-title settings-title--action">
+        Settings
+        <button type="button" className="settings-mini-btn" onClick={openSetupGuide}>Setup guide</button>
+      </h1>
 
-      <ConnectionsSection />
+      <div id="settings-connections"><ConnectionsSection /></div>
 
       {/* Appearance */}
       <div className="settings-section">
@@ -407,7 +437,7 @@ export default function Settings() {
       </div>
 
       {/* Time / Location */}
-      <div className="settings-section">
+      <div className="settings-section" id="settings-location">
         <h2 className="settings-section-label">Location / Time</h2>
         <div className="settings-row">
           <div className="settings-label-wrapper">
@@ -462,7 +492,7 @@ export default function Settings() {
       </div>
 
       {/* Bins */}
-      <div className="settings-section">
+      <div className="settings-section" id="settings-bins">
         <h2 className="settings-section-label">Bins</h2>
 
         <div className="bin-list">
@@ -649,10 +679,19 @@ export default function Settings() {
             <Picker value={speedUnits} options={weatherSpeedOptions} onChange={change(setSpeedUnits)} />
           </div>
         </div>
+        <div className="settings-row">
+          <div className="settings-label-wrapper">
+            <span className="settings-label">Weather warnings</span>
+            <span className="settings-hint">Severe ones near you pop up</span>
+          </div>
+          <div className="settings-right">
+            <Picker value={warningState} options={warningStateOptions} onChange={change(setWarningState)} />
+          </div>
+        </div>
       </div>
 
       {/* Fire danger */}
-      <div className="settings-section">
+      <div className="settings-section" id="settings-fire">
         <h2 className="settings-section-label settings-section-label--action">
           Fire danger
           {fireAreas?.canLocate && (
@@ -703,7 +742,7 @@ export default function Settings() {
       </div>
 
       {/* Media */}
-      <div className="settings-section">
+      <div className="settings-section" id="settings-media">
         <h2 className="settings-section-label">Media</h2>
         <div className="settings-row">
           <div className="settings-label-wrapper">
@@ -711,7 +750,7 @@ export default function Settings() {
             <span className="settings-hint">Absolute path on server</span>
           </div>
           <div className="settings-right settings-control">
-            <InputBar fileExplorer={true} placeholder="/c/Users/Username/Music" type="text" value={musicLocation} onChange={change(setMusicLocation)} />
+            <InputBar fileExplorer={true} placeholder="/home/pi/Music" type="text" value={musicLocation} onChange={change(setMusicLocation)} />
           </div>
         </div>
         <div className="settings-row">
@@ -720,7 +759,7 @@ export default function Settings() {
             <span className="settings-hint">Absolute path on server</span>
           </div>
           <div className="settings-right settings-control">
-            <InputBar fileExplorer={true} placeholder="/c/Users/Username/Pictures" type="text" value={photoLocation} onChange={change(setPhotoLocation)} />
+            <InputBar fileExplorer={true} placeholder="/home/pi/Pictures (empty: public/photos)" type="text" value={photoLocation} onChange={change(setPhotoLocation)} />
           </div>
         </div>
       </div>
@@ -749,7 +788,7 @@ export default function Settings() {
       </div>
 
       {/* Login */}
-      <div className="settings-section">
+      <div className="settings-section" id="settings-accounts">
         <h2 className="settings-section-label">Connected Accounts</h2>
         <div className="settings-row">
           <div className="settings-label-wrapper">
@@ -761,94 +800,20 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Links */}
-      <div className="settings-section">
-        <h2 className="settings-section-label">Links</h2>
-        <div className="settings-row">
-          <div className="settings-label-wrapper">
-            <span className="settings-label">Home Assistant</span>
-            <span className="settings-hint">Open the full Home Assistant UI</span>
-          </div>
-          <div className="settings-right">
-            <StyledButton
-              placeholder="Open Home Assistant"
-              primaryColour
-              onPress={() => {
-                const haUrl = config?.links.homeAssistant;
-                if (!haUrl) {
-                  alert('Home Assistant isn’t set up yet: add it under Connections at the top of Settings.');
-                  return;
-                }
-                window.open(haUrl, 'home-assistant', 'noopener,noreferrer');
-              }}
-            />
-          </div>
-        </div>
-        <div className="settings-row">
-          <div className="settings-label-wrapper">
-            <span className="settings-label">Jellyfin</span>
-            <span className="settings-hint">Open the full Jellyfin UI</span>
-          </div>
-          <div className="settings-right">
-            <StyledButton
-              placeholder="Open Jellyfin"
-              primaryColour
-              onPress={() => {
-                const url = config?.links.jellyfin;
-                if (!url) {
-                  alert('Jellyfin isn’t set up yet: add it under Connections at the top of Settings.');
-                  return;
-                }
-                window.open(url, 'jellyfin', 'noopener,noreferrer');
-              }}
-            />
-          </div>
-        </div>
-        <div className="settings-row">
-          <div className="settings-label-wrapper">
-            <span className="settings-label">Radarr</span>
-            <span className="settings-hint">Open the full Radarr UI</span>
-          </div>
-          <div className="settings-right">
-            <StyledButton
-              placeholder="Open Radarr"
-              primaryColour
-              onPress={() => {
-                const radarrUrl = config?.links.radarr;
-                if (!radarrUrl) {
-                  alert('Radarr isn’t set up yet: add it under Connections at the top of Settings.');
-                  return;
-                }
-                window.open(radarrUrl, 'radarr', 'noopener,noreferrer');
-              }}
-            />
-          </div>
-        </div>
-        <div className="settings-row">
-          <div className="settings-label-wrapper">
-            <span className="settings-label">Sonarr</span>
-            <span className="settings-hint">Open the full Sonarr UI</span>
-          </div>
-          <div className="settings-right">
-            <StyledButton
-              placeholder="Open Sonarr"
-              primaryColour
-              onPress={() => {
-                const sonarrUrl = config?.links.sonarr;
-                if (!sonarrUrl) {
-                  alert('Sonarr isn’t set up yet: add it under Connections at the top of Settings.');
-                  return;
-                }
-                window.open(sonarrUrl, 'sonarr', 'noopener,noreferrer');
-              }}
-            />
-          </div>
-        </div>
-      </div>
-
       {/* Data */}
-      <div className="settings-section">
-        <h2 className="settings-section-label">Data</h2>
+      <div className="settings-section" id="settings-backup">
+        <h2 className="settings-section-label">Backup and data</h2>
+        <BackupSection backupFolder={
+          <div className="settings-row">
+            <div className="settings-label-wrapper">
+              <span className="settings-label">Backup folder</span>
+              <span className="settings-hint">A USB stick is safest</span>
+            </div>
+            <div className="settings-right">
+              <InputBar fileExplorer={true} placeholder="Default: ~/.smarthome-backups/auto" type="text" value={backupFolder} onChange={change(setBackupFolder)} />
+            </div>
+          </div>
+        } />
         <div className="settings-row">
           <div className="settings-label-wrapper">
             <span className="settings-label">Clean Up Duplicates</span>
@@ -886,6 +851,7 @@ export default function Settings() {
       {/* Save Bar */}
       <div className="settings-save-bar">
         {saved && <span className="settings-saved">✓ Saved</span>}
+        {saveError && <span className="settings-save-error">{saveError}</span>}
         <button
           onClick={save}
           disabled={!dirty || saving}

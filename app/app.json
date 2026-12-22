@@ -40,8 +40,16 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow $(PRODUCT_NAME) to use your photos for recipes, pets and receipts.",
-          "cameraPermission": "Allow $(PRODUCT_NAME) to take photos for recipes, pets and receipts.",
+          "cameraPermission": "Allow $(PRODUCT_NAME) to take photos for recipes, pets and receipts, and to scan the dashboard's QR code.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to take photos for recipes, pets and receipts, and to scan the dashboard's QR code.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [

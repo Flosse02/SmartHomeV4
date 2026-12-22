@@ -10,6 +10,9 @@ import { SleepProvider } from '@/context/SleepContext';
 import { useGoogleAccount } from '@/hooks/useGoogleAccount';
 import { TimerAlarm, TimerBar } from '@/components/KitchenTimers';
 import { FireAlert } from '@/components/FireDanger';
+import { SetupGuide } from '@/components/SetupGuide';
+import { WarningAlert } from '@/components/WeatherWarnings';
+import { subscribe } from '@/lib/appSocket';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<SmartAreaTab>('Pictures');
@@ -39,8 +42,17 @@ export default function Home() {
 
     loadSettings(true);
     const handleSettingsChanged = () => loadSettings(false);
+    // SetupGuide (and anything else) can jump to a part of Settings; Settings.tsx scrolls.
+    const handleOpenSettings = () => setActiveTab('Settings');
     window.addEventListener('settings-changed', handleSettingsChanged);
-    return () => window.removeEventListener('settings-changed', handleSettingsChanged);
+    window.addEventListener('open-settings', handleOpenSettings);
+    // A backup was restored (Settings → Backup, maybe on another screen): start fresh.
+    const offRestored = subscribe('restored', () => window.location.reload());
+    return () => {
+      offRestored();
+      window.removeEventListener('settings-changed', handleSettingsChanged);
+      window.removeEventListener('open-settings', handleOpenSettings);
+    };
   }, []);
 
   const nowPlaying: NowPlaying | null = (() => {
@@ -110,6 +122,8 @@ return (
         <TimerBar />
         <TimerAlarm />
         <FireAlert />
+        <WarningAlert />
+        <SetupGuide />
       </KioskSleepMode>
     </SleepProvider>
   );

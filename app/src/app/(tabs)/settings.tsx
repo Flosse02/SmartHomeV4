@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { RemindersCard } from '@/features/reminders/RemindersCard';
@@ -49,7 +50,7 @@ export default function SettingsScreen() {
 function SettingsForm() {
   const { server, setServer } = useServer();
   const { status, reconnect } = useSocket();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, colors } = useTheme();
   const syncLine = useSyncLine();
 
   const [host, setHost] = useState(server?.host ?? '');
@@ -121,6 +122,7 @@ function SettingsForm() {
         <TabHeader eyebrow="Settings" title="Settings" sub={syncLine} />
         <Card>
           <Label>Dashboard server</Label>
+          <Button title="Scan QR code" variant={server ? 'outline' : 'primary'} icon={<Ionicons name="qr-code-outline" size={18} color={server ? colors.accent : '#fff'} />} onPress={() => router.push('/scan')} />
           <Input
             label="IP address"
             value={host}

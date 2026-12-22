@@ -92,6 +92,8 @@ function Navigator() {
         <Stack.Screen name="pet/log" options={{ title: 'Log entry', presentation: 'modal' }} />
         <Stack.Screen name="pet/entry/[id]" options={{ title: 'Log entry', presentation: 'modal' }} />
         <Stack.Screen name="slideshow" options={{ title: 'Slideshow' }} />
+        <Stack.Screen name="scan" options={{ title: 'Scan QR code', presentation: 'modal' }} />
+        <Stack.Screen name="pair" options={{ title: 'Connect', presentation: 'modal' }} />
         <Stack.Screen name="note/[id]" options={{ title: '' }} />
       </Stack>
       <AlertHost />

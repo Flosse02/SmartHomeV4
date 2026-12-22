@@ -35,3 +35,15 @@ export function sameOriginJson(req: Request): string | null {
   } catch { /* fall through */ }
   return 'Not allowed from another site';
 }
+
+/**
+ * True when the request came from this machine itself (the kiosk browser on the Pi,
+ * by localhost or its own LAN address), going by the socket address server.js records
+ * in x-smarthome-peer. Headers like Host or Origin can be made up; this can't.
+ */
+export function fromThisMachine(req: Request): boolean {
+  const peer = (req.headers.get('x-smarthome-peer') ?? '').toLowerCase().replace(/^::ffff:/, '');
+  if (!peer) return false;
+  if (peer === '127.0.0.1' || peer === '::1') return true;
+  return Object.values(networkInterfaces()).some(list => (list ?? []).some(i => i.address.toLowerCase() === peer));
+}

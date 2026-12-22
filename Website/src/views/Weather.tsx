@@ -3,6 +3,7 @@
 import { AQIIcon, aqiLabel, RaindropIcon, SunriseIcon, SunsetIcon, ThermometerIcon, UVIndexIcon, WeatherIcon, WindDirectionIcon, windDirLabel, WindIcon } from '@/lib/icons';
 import { useEffect } from 'react';
 import useSWR from 'swr';
+import { WarningsList } from '@/components/WeatherWarnings';
 
 const fetcher = (url: string) => fetch(url).then(r => r.json());
 
@@ -65,6 +66,7 @@ export default function WeatherTab() {
 
   if (error || !data || data.error) return (
     <div className="weather-page">
+      <WarningsList />
       <div className="weather-loading">No location set — add one in Settings</div>
     </div>
   );
@@ -83,6 +85,8 @@ export default function WeatherTab() {
 
   return (
     <div className="weather-page">
+
+      <WarningsList />
 
       {/* Hero */}
       <div className="weather-hero">

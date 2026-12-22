@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { readSettings } from '@/lib/settings';
-import { broadcastPhotos, listPhotos, PHONE_PHOTO, photoDir } from '@/lib/photos';
+import { broadcastPhotos, listPhotos, PHONE_PHOTO, photoDir, photoPath } from '@/lib/photos';
 
 export async function GET(
   _req: Request,
@@ -10,15 +9,10 @@ export async function GET(
 ) {
   const { filename: rawFilename } = await params;  // ← await here
 
-  const { photoLocation } = readSettings();
-  const dir = photoLocation || path.join(process.cwd(), 'public/photos');
-
-  const filename = path.basename(rawFilename);
-  const filepath = path.join(dir, filename);
-
-  if (!filepath.startsWith(path.resolve(dir))) {
-    return new NextResponse('Forbidden', { status: 403 });
-  }
+  // `filename` is the photo's path inside the folder ("2025/beach.jpg"), sent as one URL segment.
+  const filename = decodeURIComponent(rawFilename);
+  const filepath = photoPath(filename);
+  if (!filepath) return new NextResponse('Forbidden', { status: 403 });
 
   const ext = path.extname(filename).toLowerCase().slice(1);
   const mimeTypes: Record<string, string> = {

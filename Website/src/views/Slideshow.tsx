@@ -29,13 +29,15 @@ export default function Slideshow() {
 
   // Photo list, refreshed live when the phone adds or removes one.
   useEffect(() => {
-    const load = () => fetch('/api/photos').then(r => r.json()).then(setPhotos).catch(() => {});
+    const load = () => fetch('/api/photos', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(setPhotos).catch(() => {});
     load();
     const offMsg = subscribe('photos_updated', (m: { photos?: { src: string }[] }) => {
       if (Array.isArray(m.photos)) setPhotos(m.photos);
     });
     const offOpen = onOpen(load);
-    return () => { offMsg(); offOpen(); };
+    // A new folder chosen in Settings (the server also broadcasts photos_updated).
+    window.addEventListener('settings-changed', load);
+    return () => { offMsg(); offOpen(); window.removeEventListener('settings-changed', load); };
   }, []);
 
   // A removed photo can leave `current` past the end.

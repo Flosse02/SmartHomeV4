@@ -365,15 +365,19 @@ export default function MusicPlayer({ devicesResult, controlsRef }: MusicPlayerP
     else { const pb = playback[selectedDevice.location]; setVolume(pb?.volume ?? 1); }
   }, [selectedDevice]);
 
+  // The music folder's files; loaded again when Settings saves (this tab stays mounted).
   useEffect(() => {
     if (musicSource !== 'file') return;
-    fetch('/api/music').then(r => r.json()).then(d => {
+    const load = () => fetch('/api/music', { cache: 'no-store' }).then(r => r.json()).then(d => {
       const files: JellyfinItem[] = (d.files ?? []).map((f: { name: string; path: string }) => ({
         Id: f.path, Name: f.name.split('/').pop()?.replace(/\.[^.]+$/, '') ?? f.name,
         Type: 'Audio', Album: f.name.includes('/') ? f.name.split('/').slice(0, -1).join(' / ') : undefined,
       }));
       setLocalFiles(files);
-    });
+    }).catch(() => {});
+    load();
+    window.addEventListener('settings-changed', load);
+    return () => window.removeEventListener('settings-changed', load);
   }, [musicSource]);
 
   useEffect(() => { queue.clearQueue(); stopBrowser(); }, [musicSource]);

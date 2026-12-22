@@ -9,7 +9,7 @@ import Clock from './Clock';
 import { SmartDevice, useDevices, UseDevicesResult } from '@/hooks/useDevices';
 import { useConfig } from '@/hooks/useConfig';
 import { Weather } from './Weather';
-import { FireDanger } from './FireDanger';
+import { HazardSummary } from './HazardSummary';
 import CalendarPanel from './CalendarPanel';
 
 const Notes = dynamic(() => import('../views/Notes'), { ssr: false });
@@ -95,7 +95,7 @@ export default function SmartArea({
     <div className="smart-area">
       <div className="smart-topbar">
         <div className="fire-overlay">
-          <FireDanger />
+          <HazardSummary />
         </div>
         <div className="clock-overlay">
           <Clock monoChrome={false} />

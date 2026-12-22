@@ -14,6 +14,9 @@ app.prepare().then(() => {
   const nextUpgradeHandler = app.getUpgradeHandler(); // ← moved here, after prepare()
 
   const server = createServer((req, res) => {
+    // The connection's real address, for routes that only answer the Pi itself
+    // (src/lib/sameOrigin.ts fromThisMachine). Always overwritten, so a client can't set it.
+    req.headers['x-smarthome-peer'] = req.socket.remoteAddress || '';
     const parsedUrl = parse(req.url, true);
     handle(req, res, parsedUrl);
   });

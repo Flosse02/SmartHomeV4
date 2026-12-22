@@ -5957,7 +5957,11 @@ textarea.pets-input { padding: 10px; resize: vertical; }
    ============================================ */
 .conn-intro { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; line-height: 1.5; }
 .conn { border-bottom: 0.5px solid var(--border-subtle); }
-.conn .conn-head { border-bottom: none; align-items: center; }
+.conn-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; border: none; background: none; color: inherit; text-align: left; cursor: pointer; }
+.conn-row-text { flex: 1; min-width: 0; }
+.conn-chevron { width: 16px; text-align: center; font-size: 20px; line-height: 1; color: var(--text-tertiary); transition: transform 0.15s; }
+.conn-chevron--open { transform: rotate(90deg); }
+.conn-open { align-self: flex-start; min-height: 44px; text-decoration: none; }
 .conn-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .conn-status { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
 .conn-status--ok { color: var(--success); }
@@ -5996,3 +6000,99 @@ textarea.pets-input { padding: 10px; resize: vertical; }
   color: var(--text-secondary);
   white-space: pre-wrap;
 }
+
+/* ============================================
+   PHONE PAIRING — QR in Settings, /pair page opened on the phone
+   ============================================ */
+.qr-code { background: #fff; border-radius: 10px; padding: 6px; flex-shrink: 0; }
+.qr-code svg { width: 100%; height: 100%; display: block; }
+.pair-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.conn-chip { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--border-subtle, #333); background: transparent; color: inherit; font-size: 12px; cursor: pointer; }
+.conn-chip--on { background: var(--accent, #3b82f6); border-color: transparent; color: #fff; }
+.pair-page { max-width: 460px; margin: 0 auto; padding: 32px 20px 48px; display: flex; flex-direction: column; gap: 12px; font-size: 16px; line-height: 1.5; overflow-y: auto; height: 100vh; }
+.pair-page h1 { font-size: 26px; font-weight: 700; margin: 0; }
+.pair-page h2 { font-size: 18px; font-weight: 600; margin: 24px 0 0; }
+.pair-page p { margin: 0; }
+.pair-address { font-family: var(--font-geist-mono, monospace); font-size: 22px; font-weight: 600; }
+.pair-btn { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--border-subtle, #444); color: inherit; text-decoration: none; font-weight: 600; text-align: center; }
+.pair-btn--primary { background: var(--accent, #3b82f6); border-color: transparent; color: #fff; }
+.pair-hint { font-size: 13px; opacity: 0.7; }
+
+.pair-modal-backdrop { position: fixed; inset: 0; z-index: 10010; background: rgba(0, 0, 0, 0.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.pair-modal { position: relative; background: var(--bg-elevated); color: var(--text-primary); border-radius: 18px; padding: 28px 28px 24px; max-width: 440px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.pair-modal-title { font-size: 20px; font-weight: 700; margin: 0; }
+.pair-modal-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 22px; border: none; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.pair-modal-addr { font-family: var(--font-mono); font-size: 18px; font-weight: 600; margin: 0; }
+.pair-modal-hint { font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin: 0; }
+.pair-modal .pair-picks { justify-content: center; align-items: center; }
+.pair-modal-done { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; padding: 40px 0; }
+.pair-modal-tick { width: 72px; height: 72px; border-radius: 36px; background: var(--success); color: #fff; font-size: 40px; display: flex; align-items: center; justify-content: center; }
+
+/* ============================================
+   FIRST-RUN SETUP GUIDE (components/SetupGuide.tsx)
+   ============================================ */
+.settings-title--action { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setup-guide-backdrop { position: fixed; inset: 0; z-index: 10005; background: rgba(0, 0, 0, 0.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.setup-guide { background: var(--bg-elevated); color: var(--text-primary); border-radius: 18px; padding: 24px; width: 100%; max-width: 620px; max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.setup-guide-title { font-size: 24px; font-weight: 700; margin: 0; }
+.setup-guide-intro { font-size: 14px; color: var(--text-secondary); margin: 0; line-height: 1.5; }
+.setup-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.setup-step { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-subtle); }
+.setup-step-tick { width: 28px; height: 28px; flex-shrink: 0; border-radius: 14px; border: 2px solid var(--border-default); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; }
+.setup-step--done .setup-step-tick { background: var(--success); border-color: var(--success); color: #fff; }
+.setup-step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setup-step-title { font-size: 15px; font-weight: 600; }
+.setup-step-optional { font-weight: 400; color: var(--text-tertiary); font-size: 12px; }
+.setup-step-detail { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
+.setup-step-btn { min-height: 44px; min-width: 110px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.setup-step-btn:disabled { opacity: 0.4; cursor: default; }
+.setup-step--done .setup-step-btn { border-color: var(--border-default); color: var(--text-secondary); }
+.setup-guide-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.setup-guide-later, .setup-guide-finish { min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.setup-guide-later { background: transparent; border: 1px solid var(--border-default); color: var(--text-primary); }
+.setup-guide-finish { background: var(--accent); border: none; color: #fff; }
+.setup-pill { position: fixed; right: 16px; bottom: 16px; z-index: 10004; min-height: 48px; padding: 0 18px; border-radius: 24px; border: none; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+
+/* Backup and restore (BackupSection in components/settings/SetupSections.tsx) */
+.backup-keys { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 6px; min-height: 36px; cursor: pointer; }
+.backup-keys input { width: 20px; height: 20px; }
+.backup-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.backup-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-secondary); padding: 4px 0; }
+.backup-list .styled-button, label.styled-button { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+.styled-button--disabled { opacity: 0.5; pointer-events: none; }
+
+/* ============================================
+   WEATHER WARNINGS (components/WeatherWarnings.tsx)
+   ============================================ */
+.hazard { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 44px; max-width: 100%; padding: 0; border: none; background: none; color: var(--text-primary); font-family: var(--font-mono); text-align: left; cursor: pointer; }
+.hazard-main { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.hazard-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; display: inline-block; }
+.hazard-notice { font-size: 12px; color: #f4793b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hazard-notice--urgent { color: var(--error); font-weight: 600; }
+.hazard-day { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; min-height: 44px; font-size: 14px; border-bottom: 0.5px solid var(--border-subtle); }
+.hazard-day-name { color: var(--text-secondary); }
+.hazard-day-rating { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.hazard-day-ban { color: var(--error); font-size: 13px; font-weight: 600; }
+.warnings { display: flex; flex-direction: column; width: 100%; text-align: left; }
+.weather-page > .warnings { margin-bottom: 12px; }
+.warnings-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.warnings-title { font-size: 14px; font-weight: 700; }
+.warnings-src { font-size: 11px; color: var(--text-tertiary); }
+.warnings-muted { font-size: 13px; color: var(--text-secondary); }
+.warnings-elsewhere { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; margin: 6px 0 2px; }
+.warning-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; border-bottom: 0.5px solid var(--border-subtle); color: inherit; text-decoration: none; }
+.warning-row--near .warning-title { color: #f4793b; }
+.warning-row--alert .warning-title { color: var(--error); }
+.warning-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.warning-title { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.warning-meta { font-size: 11px; color: var(--text-secondary); }
+.warning-open { color: var(--text-tertiary); }
+.warnings-modal .warnings-head { padding-right: 36px; }
+.warnings-modal { max-width: 560px; max-height: 85vh; overflow-y: auto; align-items: stretch; }
+.weather-alert { background: #7a1d0b; color: #fff; }
+.weather-alert-line { font-size: 20px; font-weight: 700; line-height: 1.35; }
+.sleep-warnings { display: flex; flex-direction: column; gap: 4px; align-items: center; margin: 6px 0; }
+.sleep-warning { font-size: 15px; color: #f4a259; text-align: center; }
+.sleep-warning--alert { color: #ff6b6b; font-weight: 700; }
+
+.settings-save-error { color: var(--error); font-size: 13px; margin-right: 12px; align-self: center; }

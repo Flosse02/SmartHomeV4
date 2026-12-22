@@ -20,6 +20,8 @@ export const KEYS = {
   notesOutbox: 'notes_outbox',
   reminderPrefs: 'reminder_prefs',
   fireAlerted: 'fire_alerted',
+  weatherWarnings: 'weather_warnings_cache',
+  warningsAlerted: 'warnings_alerted',
   timers: 'timers_cache',
   todos: 'todos_cache',
   todosOutbox: 'todos_outbox',

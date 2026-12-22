@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { Card, IconButton, Label, Row, T } from '@/components/ui';
 import { isOff } from '@/features/devices/cards';
 import { useDevices } from '@/features/devices/DevicesContext';
@@ -11,9 +11,6 @@ import { MP, type HaDevice } from '@/features/devices/types';
 import { derive } from '@/features/pets/derive';
 import { usePets } from '@/features/pets/PetsContext';
 import { relativeDays, SOON_DAYS } from '@/features/pets/types';
-import { RecipeCard } from '@/features/recipes/RecipeCard';
-import { useRecipes } from '@/features/recipes/RecipesContext';
-import type { Recipe } from '@/features/recipes/types';
 import { useShopping } from '@/features/shopping/ShoppingContext';
 import { absoluteUrl } from '@/net/api';
 import { radius, space } from '@/theme/colors';
@@ -21,6 +18,7 @@ import { useTheme } from '@/theme/ThemeContext';
 import { binColor, binLabel, startOfDay, upcomingBinDays, useBins, type Bin } from './bins';
 import { banLabel, localDate, ratingColors, useFireDanger, type FireRating } from './fireDanger';
 import { isNight, useWeather, weatherLook } from './weather';
+import { useWeatherWarnings } from './weatherWarnings';
 
 const has = (d: HaDevice, bit: number) => ((d.features ?? 0) & bit) === bit;
 
@@ -367,32 +365,30 @@ export function QuickControls() {
   );
 }
 
-// ── Recipes ──────────────────────────────────────────────────────────────────
+// ── Weather warnings ─────────────────────────────────────────────────────────
 
-function RecipeRow({ title, list }: { title: string; list: Recipe[] }) {
-  const { toggleFavourite } = useRecipes();
-  if (!list.length) return null;
+/** Bureau of Meteorology warnings near the home (the dashboard decides what's near). Hidden when there are none. */
+export function WarningsCard() {
+  const { colors } = useTheme();
+  const w = useWeatherWarnings();
+  const near = w?.configured ? w.warnings.filter(x => x.near) : [];
+  if (!near.length) return null;
+  const alert = near.some(x => x.alert);
   return (
-    <View style={{ gap: space.sm }}>
-      <Label>{title}</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingRight: space.lg }} style={{ marginRight: -space.lg }}>
-        {list.map(r => (
-          <RecipeCard key={r.id} recipe={r} width={150} onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} onToggleFavourite={() => toggleFavourite(r.id)} />
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
-
-export function RecipeRows() {
-  const { recipes } = useRecipes();
-  const favourites = recipes.filter(r => r.favourite).slice(0, 10);
-  const favIds = new Set(favourites.map(r => r.id));
-  const recent = [...recipes].filter(r => !favIds.has(r.id)).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 10);
-  return (
-    <>
-      <RecipeRow title="Favourite recipes" list={favourites} />
-      <RecipeRow title="Recently added" list={recent} />
-    </>
+    <Card style={{ borderColor: alert ? colors.error : colors.warning }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Label>Weather warnings</Label>
+        <T mono size={10} tone="tertiary">Bureau of Meteorology</T>
+      </Row>
+      {near.slice(0, 4).map(x => (
+        <Pressable key={x.id} disabled={!x.url} onPress={() => x.url && void Linking.openURL(x.url)} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', minHeight: 44, paddingVertical: 4 }}>
+          <View style={{ flex: 1 }}>
+            <T size={14} weight="semibold" tone={x.alert ? 'error' : 'primary'}>{x.title}</T>
+            {x.issued ? <T mono size={10} tone="secondary">{new Date(x.issued).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}{x.url ? ' · tap for details' : ''}</T> : null}
+          </View>
+        </Pressable>
+      ))}
+      {near.length > 4 ? <T mono size={11} tone="secondary">+{near.length - 4} more on the dashboard</T> : null}
+    </Card>
   );
 }

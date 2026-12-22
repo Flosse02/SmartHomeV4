@@ -1,5 +1,6 @@
 // Fire danger alerts on the phone: a notification when a Total Fire Ban is in force
-// today or declared for tomorrow, or a day is rated Catastrophic. Same rules as the
+// today or declared for tomorrow, or a day is rated Catastrophic; and severe Bureau of
+// Meteorology warnings near home (checkWarningAlerts), under the same switch. Same rules as the
 // kitchen screen's pop-up (Website/src/components/FireDanger.tsx `fireAlerts`): change both together.
 //
 // Each alert is sent once (ids remembered in KEYS.fireAlerted). Checked whenever the
@@ -10,6 +11,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { banLabel, localDate, onFireStatus, type FireDangerStatus } from '@/features/home/fireDanger';
+import { onWarnings, type WeatherWarnings } from '@/features/home/weatherWarnings';
 import { CHANNELS, hasPermission, PREFIX } from '@/features/reminders/notify';
 import { DEFAULT_PREFS, type ReminderPrefs } from '@/features/reminders/plan';
 import { getJSON, KEYS, setJSON } from '@/lib/storage';
@@ -59,7 +61,31 @@ export async function checkFireAlerts(status: FireDangerStatus | null) {
   }
 }
 
+/**
+ * Severe Bureau of Meteorology warnings near home (`alert`, decided by the dashboard),
+ * each sent once. Same switch as fire alerts.
+ */
+export async function checkWarningAlerts(w: WeatherWarnings | null) {
+  const alerts = w?.configured ? w.warnings.filter(x => x.alert) : [];
+  if (!alerts.length) return;
+  const prefs = { ...DEFAULT_PREFS, ...(await getJSON<Partial<ReminderPrefs>>(KEYS.reminderPrefs, {})) };
+  if (!prefs.fire || !(await hasPermission())) return;
+  const sent = await getJSON<string[]>(KEYS.warningsAlerted, []);
+  const fresh = alerts.filter(a => !sent.includes(a.id));
+  if (!fresh.length) return;
+  // Keep only ids still current plus the new ones, so the list can't grow forever.
+  const current = new Set(w!.warnings.map(x => x.id));
+  await setJSON(KEYS.warningsAlerted, [...sent.filter(id => current.has(id)), ...fresh.map(a => a.id)]);
+  for (const a of fresh) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: 'Weather warning', body: a.title, data: { url: '/' } },
+      trigger: { channelId: CHANNELS.fire },
+    });
+  }
+}
+
 // While the app is open: every status the Home card fetches.
+onWarnings(w => void checkWarningAlerts(w).catch(e => console.warn('[warnings] alert failed', e)));
 onFireStatus(s => void checkFireAlerts(s).catch(e => console.warn('[fire] alert failed', e)));
 
 // Runs with the app closed (headless JS), so it can't use React state: read the saved
@@ -70,6 +96,11 @@ TaskManager.defineTask(FIRE_TASK, async () => {
     const status = await req<FireDangerStatus>('/api/fire-danger', { timeoutMs: 15000 });
     await setJSON(KEYS.fireDanger, status);
     await checkFireAlerts(status);
+    const warnings = await req<WeatherWarnings>('/api/weather-warnings', { timeoutMs: 15000 }).catch(() => null);
+    if (warnings) {
+      await setJSON(KEYS.weatherWarnings, warnings);
+      await checkWarningAlerts(warnings);
+    }
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed; // away from home, or the dashboard is off

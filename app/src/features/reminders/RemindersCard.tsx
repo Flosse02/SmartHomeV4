@@ -63,7 +63,7 @@ export function RemindersCard() {
       {prefs.todos ? <Times label="To-do reminder time" value={prefs.todosTime} options={TODO_TIMES} onChange={t => setPrefs({ todosTime: t })} /> : null}
       <Divider />
       <ToggleRow title="Kitchen timers" hint="Buzz when a timer ends, including ones started on the kitchen screen" value={prefs.timers} onChange={v => toggle({ timers: v })} />
-      <ToggleRow title="Fire danger alerts" hint="Total Fire Bans today or declared for tomorrow, and Catastrophic days. Checked in the background when the phone can reach the dashboard" value={prefs.fire} onChange={v => toggle({ fire: v })} />
+      <ToggleRow title="Fire and weather alerts" hint="Total Fire Bans today or declared for tomorrow, Catastrophic days, and severe weather warnings near home. Checked in the background when the phone can reach the dashboard" value={prefs.fire} onChange={v => toggle({ fire: v })} />
       {anyOn ? (
         <T mono size={11} tone="secondary">
           {permission === 'denied' ? 'Notifications are blocked in phone settings.' : `${scheduled} reminder${scheduled === 1 ? '' : 's'} set for the next 30 days.`}
