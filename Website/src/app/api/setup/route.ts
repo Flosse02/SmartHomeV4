@@ -106,7 +106,10 @@ export async function POST(req: Request) {
     return NextResponse.json(await test(s, url, typedKey || (sameTarget ? env(s.keyKey) : '')));
   }
   if (body.action === 'save') {
-    if (url && !typedKey && !body.clear && env(s.keyKey) && !sameTarget) {
+    // "Remove" clears the address and the key together; it can't be used to keep an
+    // address while dropping the saved key (the .env.local key would then go there).
+    if (body.clear && url) return NextResponse.json({ error: 'Remove clears the address and key together' }, { status: 400 });
+    if (url && !typedKey && env(s.keyKey) && !sameTarget) {
       return NextResponse.json({ error: `The address changed: type the ${s.keyLabel.toLowerCase()} again` }, { status: 400 });
     }
     const patch: Record<string, string> = { [addrKey(s)]: url };
