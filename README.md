@@ -1,19 +1,22 @@
 # Smart Home Dashboard
-*Version 4 of my smarthome dashboard* — **v1.1.0** (see [Changelog](#changelog))
+*Version 4 of my smarthome dashboard* — **v1.2.0** (see [Changelog](#changelog))
 
 This is being created to work on a raspberry pi, my current setup has a raspberry pi connected to a touchscreen screen.
 
 ## Repo layout
 - [`Website/`](Website) — the dashboard (Next.js) that runs on the Pi. It is also the server the phone app talks to.
-- [`app/`](app) — the SmartHomeApp phone app (Expo / React Native, Android). Recipes, shopping list and notes, pets, Home Assistant controls and a shopping widget, all synced live with the dashboard over the home Wi-Fi.
+- [`app/`](app) — the SmartHomeApp phone app (Expo / React Native, Android). Recipes, shopping list, notes, to-dos, kitchen timers, pets, Home Assistant controls and a shopping widget, all synced live with the dashboard over the home Wi-Fi.
 
 Start the dashboard with `sh runDev.sh` or `sh runProd.sh` from the repo root. For the app, run `npx expo start` from `app/`.
 
 ## Current Features
 - Split Screen made in a 9:16 ratio.
 - Dark and light themes.
+- Setup guide on first start, and connections, backups and updates all handled from Settings.
+- Kitchen timers that ring on the kiosk and the phone.
+- Pop-ups for Total Fire Bans, Catastrophic fire days and severe weather warnings near you.
 - Top Infomation Screen
-    - Fire danger - Today's and tomorrow's fire danger rating, with any Total Fire Ban or Catastrophic warning underneath in bold red (WA via Emergency WA; other states can be added as plugins, see below).
+    - Fire danger and weather warnings - Today's and tomorrow's fire danger rating, any Total Fire Ban and any weather warning near you, on one or two short lines. Tap for the details. (Fire danger is WA only for now, via Emergency WA; other states can be added as plugins, see below.)
     - Time and date.
     - Weather - Temprature, wind and weathercodes (shown as icons like ☁️ and ☀️)
     - Smart area tabs to control what is shown in top half of screen.
@@ -26,14 +29,15 @@ Start the dashboard with `sh runDev.sh` or `sh runProd.sh` from the repo root. F
     - Pictures Tab - Slideshow of the photos in the folder chosen in Settings → Media (subfolders included; empty means `Website/public/photos/`). Photos sent from the phone are added too.
     - Music Tab - For playing music, links to jellyfin server or a folder you decide to play music. Can then play this music on your device or a castable device that has been setup using Home Assistant.
     - Home Tab - Used to display and control your devices connected to your Home Assistant.
-    - Notes Tab - Allows you to store and write notes, was initially meant to be intergrated with google keep but that is reserved for "Buisness Customers" only :(
+    - Notes Tab - Allows you to store and write notes, was initially meant to be intergrated with google keep but that is reserved for "Buisness Customers" only :( Also has the shared shopping list, and to-dos and repeating chores for the household. All synced with the phone app.
     - Camera Tab - Intergrates with your cameras connected to Home Assistant and plays them for you to see. (Cannot verify as I do not have any)
     - Weather Tab - Uses location to give indepth weather for today and next week, including hour by hour weather, with current Bureau of Meteorology warnings at the top.
-    - Clock Tab - Tab that uses clock and also has timers, alarms and stopwatch.
+    - Clock Tab - Tab that uses clock and also has timers, alarms and stopwatch. Timers are shared with the phone app.
     - Monitor Tab - Monitors the device that it is run on and the jellyfin server.
     - Jellyfin Tab - Info about jellyfin server including continue watching, recently added and allows to search and download movies, tvs and animes.
     - Recipes Tab - Tab used to store, add and cook using recipes. Syncs live with the phone app in [`app/`](app) over websocket, no manual refresh needed. Includes buttons to remove duplicate recipes and to wipe all server-synced recipes.
-    - Settings Tab - Can control mutiple settings like locations and time related stuff.
+    - Pets Tab - Tracks care, vet appointments, treatments and history for your pets, with photos and receipts. Synced with the phone app.
+    - Settings Tab - Connections, phone pairing, backups, updates, bin days, and settings like location, units and theme.
 
 ### Weather warnings
 Bureau of Meteorology warnings for your state (Settings → Weather → Weather warnings; automatic picks WA when the WA fire area is set). Marine-only warnings are left out. Ones that name your fire district, council or town, or cover the whole state, count as "near you": they show in the top bar and on the sleep screen, and severe ones (severe storms or weather, cyclones, moderate or major floods, heatwaves, fire weather) pop up on the kiosk and notify the phone (same switch as fire alerts). The feed comes from the Bureau's free RSS summaries, which have titles but no map areas, so "near you" is a name match: check the Bureau's site in an emergency.
@@ -60,7 +64,7 @@ Then everything else is set up **on the dashboard**. A fresh install opens a **s
 
 Tap a service in Connections to set it up, change it or open it.
 
-**Settings → Backup and data**: **Download** saves everything (settings, recipes, shopping list, notes, to-dos, pets with photos and receipts, and, if ticked, the connection keys and Google sign-in; those only when downloading on the Pi itself) as one file; **Restore from file** loads one, on this or a new Pi (what was there is saved first). A backup is also made every day (newest 7 kept) in `~/.smarthome-backups/auto`, or in the **Backup folder** you pick, such as a USB stick, so it survives the SD card failing.
+**Settings → Backup and data**: **Download** saves everything (settings, recipes, shopping list, notes, to-dos, pets with photos and receipts, and, if ticked, the connection keys and Google sign-in) as one file; **Restore from file** loads one, on this or a new Pi (what was there is saved first). A backup with keys can only be downloaded or restored on the Pi's own screen. A backup is also made every day (newest 7 kept) in `~/.smarthome-backups/auto`, or in the **Backup folder** you pick, such as a USB stick, so it survives the SD card failing.
 
 **Settings → Updates → Check for updates** compares this copy with GitHub and lists what's new; **Install** pulls it, installs packages, builds and restarts (when started by `install.sh`'s service or `runProd.sh`/`runDev.sh`). The phone app's Settings has the same check for both the app (new APK from Releases) and the dashboard.
 
@@ -74,9 +78,9 @@ SmartHomeApp (in [`app/`](app)) is the phone app for this dashboard. It replaces
 
 #### Building a release APK
 Release builds are signed with a private keystore that is kept out of the repo (see `app/plugins/withReleaseSigning.js` for the `~/.gradle/gradle.properties` entries it needs). Without it, release builds fall back to the debug key.
-1. Bump `version` in `app/app.json` (and add or raise `android.versionCode`, so phones see it as an update).
+1. Bump `version` in `app/app.json` (and raise `android.versionCode`, so phones see it as an update), and match it in `app/package.json` and `Website/package.json`.
 2. From `app/`: `npx expo prebuild --platform android`, then `cd android && ./gradlew assembleRelease`.
-3. Attach `app/android/app/build/outputs/apk/release/app-release.apk` to a new GitHub release.
+3. Attach `app/android/app/build/outputs/apk/release/app-release.apk` to a new GitHub release tagged `app-v<version>` (the update check reads the version from the tag).
 
 ### Setting Up Google Calendar
 Google only lets an app read your calendar through an "OAuth client" you make (free) in Google Cloud. Then paste its Client ID and Client Secret into **Settings → Connections → Google Calendar** and sign in from the Pi's own screen.
@@ -102,7 +106,7 @@ To run using development server: `npm run dev`
 When using WSL it wont automatically open the browser so simply open [http://localhost:3000](http://localhost:3000) to see the result.
 
 ## Changelog
-### Unreleased
+### 1.2.0
 - Setup from the dashboard: Settings → Connections (Home Assistant, Jellyfin, Radarr, Sonarr, Google Calendar) with Test buttons; no `.env.local` editing. One-line `install.sh`.
 - Settings → Updates: check GitHub for a newer version and install it. Phone app: update check for the app and the dashboard, and buttons to open Home Assistant, Jellyfin, Radarr and Sonarr.
 - Kitchen timers shared between the kiosk and the phone (rings on both; start from recipe steps in cooking mode).
@@ -112,10 +116,12 @@ When using WSL it wont automatically open the browser so simply open [http://loc
 - First-run setup guide on the kiosk.
 - Connect the phone by QR code (Settings → Phone app → Show QR code), scanned with the camera or from the app's own Settings.
 - Top bar: fire danger and warnings on one or two short lines; tap for the details.
-- Backup and restore in Settings, plus a daily automatic backup.
+- Backup and restore in Settings, plus a daily automatic backup. Backups with keys only download or restore on the Pi itself.
+- Security: settings, timers and to-dos refuse requests from other websites, a saved key is only sent to the address it was saved for, and the music folder only serves audio files.
 - Fixed: photo and music folders chosen in Settings now apply straight away (no reload), photos in subfolders are found, and Windows-style paths are accepted on WSL.
 - Settings: the Links section is gone; tap a service in Connections to change or open it.
 - Phone app: recipes removed from the Home screen.
+- Phone app: recipe import no longer uses the Spoonacular service; it reads the recipe data in the page itself.
 
 ### 1.1.0
 - Fire danger rating (today and tomorrow) and Total Fire Ban / Catastrophic warnings in the dashboard top bar, on the sleep screen and on the phone app's Home screen.

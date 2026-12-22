@@ -1,12 +1,11 @@
 // Recipe import from a web page, ported from SmartPan's api.importUrl.
-// Two tiers: the page's own schema.org JSON-LD Recipe (preferred), then the
-// Spoonacular extract API as a fallback (needs EXPO_PUBLIC_SPOONACULAR_KEY).
+// Reads the page's own schema.org JSON-LD Recipe. No third-party API: anything
+// in EXPO_PUBLIC_* ends up readable inside the published APK, so no keys here.
 // Runs on the phone, like SmartPan did; the dashboard's /api/recipes/import is
 // a simpler JSON-LD-only version.
 import { isKnownUnit, normaliseUnit, parseFraction } from './ingredients';
 import type { Ingredient, Note, RecipeDraft, Step } from './types';
 
-const SPOONACULAR_KEY = process.env.EXPO_PUBLIC_SPOONACULAR_KEY;
 const FETCH_TIMEOUT_MS = 15000;
 
 export function decodeEntities(text: string): string {
@@ -214,45 +213,9 @@ export async function importRecipeFromUrl(url: string): Promise<RecipeDraft> {
     };
   }
 
-  if (!SPOONACULAR_KEY) {
-    throw new Error("This page has no recipe data the app can read, and the Spoonacular fallback isn't set up.");
-  }
-
-  let res: Response;
-  try {
-    res = await fetchWithTimeout(
-      `https://api.spoonacular.com/recipes/extract?url=${encodeURIComponent(url)}&apiKey=${SPOONACULAR_KEY}`,
-    );
-  } catch {
-    throw new Error('Could not reach the recipe service. Check your internet connection.');
-  }
-  if (!res.ok) throw new Error(`Couldn't read a recipe from that page (HTTP ${res.status}).`);
-  const data = await res.json();
-
-  let lines: string[] = [];
-  if (data.analyzedInstructions?.some((g: any) => (g.steps ?? []).length > 0)) {
-    for (const g of data.analyzedInstructions) for (const s of g.steps ?? []) lines.push(s.step || '');
-  } else if (data.instructions) {
-    lines = String(data.instructions)
-      .replace(/<\/?(li|p|br)[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .split('\n')
-      .map(l => l.trim())
-      .filter(Boolean);
-  }
-  const { steps, notes } = classifySteps(lines);
-
-  return {
-    title: data.title ?? '',
-    description: typeof data.summary === 'string' ? decodeEntities(data.summary.replace(/<[^>]+>/g, '')) : undefined,
-    image: webOnly(data.image),
-    servings: data.servings || 4,
-    prepTime: data.preparationMinutes > 0 ? data.preparationMinutes : undefined,
-    cookTime: data.cookingMinutes > 0 ? data.cookingMinutes : undefined,
-    ingredients: (data.extendedIngredients ?? []).map((i: any) => parseIngredient(i.original || i.originalString || '')),
-    steps,
-    notes: notes.length ? notes : html ? scrapeNotesFromHtml(html) : [],
-    tags: toTags(data.dishTypes),
-    url,
-  };
+  throw new Error(
+    html
+      ? 'This page has no recipe data the app can read. You can add the recipe by hand instead.'
+      : "Couldn't open that page. Check the link and your internet connection.",
+  );
 }

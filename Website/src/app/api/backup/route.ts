@@ -3,10 +3,11 @@
 //                  keys=1 only for requests from this machine itself).
 // GET ?list=1    → { auto: BackupInfo[], folder } — the automatic backups.
 // POST { action: 'restore', backup } | { action: 'restoreAuto', name } | { action: 'backupNow' }
+//   A backup with keys is only restored for requests from this machine itself.
 //   Restore saves the current state first, reconnects Home Assistant and broadcasts
 //   `restored` ({ type }) so open dashboards reload.
 import { NextResponse } from 'next/server';
-import { autoBackup, autoDir, backupName, createBackup, listAutoBackups, readAutoBackup, restoreBackup, type Backup } from '@/lib/backup';
+import { autoBackup, autoDir, backupName, createBackup, hasSecrets, listAutoBackups, readAutoBackup, restoreBackup, type Backup } from '@/lib/backup';
 import { restartHaBridge } from '@/lib/haBridge';
 import { broadcast } from '@/lib/jsonStore';
 import { fromThisMachine, sameOriginJson } from '@/lib/sameOrigin';
@@ -46,7 +47,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, name, auto: await listAutoBackups() });
     }
     let backup: Backup;
-    if (body?.action === 'restore') backup = body.backup;
+    if (body?.action === 'restore') {
+      backup = body.backup;
+      // Keys can only be replaced from the Pi itself, like downloading them.
+      if (hasSecrets(backup) && !fromThisMachine(req)) {
+        return NextResponse.json({ error: 'This backup has keys in it, so restore it on the dashboard’s own screen' }, { status: 403 });
+      }
+    }
     else if (body?.action === 'restoreAuto') backup = await readAutoBackup(String(body.name ?? ''));
     else return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
     const { restored, saved } = await restoreBackup(backup);

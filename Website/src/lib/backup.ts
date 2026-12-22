@@ -14,6 +14,8 @@
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
+import { SERVICES } from './connections';
+import { env } from './env';
 import { DATA_DIR } from './jsonStore';
 import { checkBackupFolder, readSettings } from './settings';
 
@@ -101,6 +103,28 @@ export function invalid(b: unknown): string | null {
   return null;
 }
 
+/** Does this backup carry connection keys or the Google sign-in? */
+export const hasSecrets = (b: unknown) => Object.keys((b as Partial<Backup> | null)?.files ?? {}).some(n => SECRET.has(n));
+
+const origin = (u: string) => { try { return new URL(u).origin; } catch { return ''; } };
+
+/**
+ * Same rule as /api/setup: a key only goes to the address it was saved for. A config with an
+ * address but no key would pair that address with the key in .env.local, so it's refused
+ * unless the address is the one in use now. Returns why not, or null.
+ */
+function strayAddress(b: Backup): string | null {
+  const e = b.files['data/config.json'];
+  if (!e) return null;
+  const config = JSON.parse('text' in e ? e.text : Buffer.from(e.base64, 'base64').toString('utf8')) as Record<string, unknown>;
+  for (const s of SERVICES) {
+    if (!s.urlKey || !config?.[s.urlKey] || config[s.keyKey]) continue;
+    const envKey = process.env[s.keyKey] ?? process.env[`NEXT_PUBLIC_${s.keyKey}`];
+    if (envKey && origin(String(config[s.urlKey])) !== origin(env(s.urlKey))) return `The backup has a new ${s.name} address without its key. Set ${s.name} up in Connections instead`;
+  }
+  return null;
+}
+
 async function writeAtomic(file: string, data: string | Buffer, secret: boolean) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.restore.tmp`;
@@ -113,7 +137,7 @@ async function writeAtomic(file: string, data: string | Buffer, secret: boolean)
  * doesn't have are left alone, so a backup without keys keeps the keys already saved here.
  */
 export async function restoreBackup(b: Backup): Promise<{ restored: number; saved: string }> {
-  const why = invalid(b);
+  const why = invalid(b) ?? strayAddress(b);
   if (why) throw new Error(why);
   const before = await createBackup(true);
   const savedDir = path.join(backupRoot(), 'before-restore');

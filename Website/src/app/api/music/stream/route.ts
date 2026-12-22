@@ -14,12 +14,18 @@ export async function GET(req: NextRequest) {
   const file = req.nextUrl.searchParams.get('file');
   if (!file || !musicLocation) return new Response('Not found', { status: 404 });
 
-  const abs = path.resolve(musicLocation, file);
-  if (!abs.startsWith(path.resolve(musicLocation))) return new Response('Forbidden', { status: 403 });
+  const root = path.resolve(musicLocation);
+  const abs = path.resolve(root, file);
+  const rel = path.relative(root, abs);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return new Response('Forbidden', { status: 403 });
 
   try {
+    // Audio files only, also behind a symlink: the music folder is a setting any device can
+    // change, so this must never hand out other files (saved keys, backups).
+    const real = await fsPromises.realpath(abs);
+    if (![abs, real].every(f => path.extname(f).toLowerCase() in AUDIO_MIME)) return new Response('Forbidden', { status: 403 });
     const stat = await fsPromises.stat(abs);
-    const mime = AUDIO_MIME[path.extname(abs).toLowerCase()] ?? 'audio/mpeg';
+    const mime = AUDIO_MIME[path.extname(abs).toLowerCase()];
     const range = req.headers.get('range');
 
     if (range) {
