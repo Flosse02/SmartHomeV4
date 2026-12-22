@@ -22,14 +22,24 @@ export const SECRET_KEYS: ConfigKey[] = ['HA_TOKEN', 'JELLYFIN_API_KEY', 'RADARR
 
 let cache: { mtime: number; values: Partial<Record<ConfigKey, string>> } | null = null;
 
+/** The usable values in a config file: known names, non-blank strings, trimmed. Restoring a
+ *  backup checks and writes exactly this, so nothing can pass there and read differently here. */
+export function parseConfig(text: string): Partial<Record<ConfigKey, string>> {
+  const raw = JSON.parse(text) as Record<string, unknown> | null;
+  const values: Partial<Record<ConfigKey, string>> = {};
+  for (const k of CONFIG_KEYS) {
+    const v = raw?.[k];
+    if (typeof v === 'string' && v.trim()) values[k] = v.trim();
+  }
+  return values;
+}
+
 /** Saved values (re-read when the file changes; cheap enough to call per request). */
 export function readConfig(): Partial<Record<ConfigKey, string>> {
   try {
     const mtime = statSync(FILE).mtimeMs;
     if (cache?.mtime === mtime) return cache.values;
-    const raw = JSON.parse(readFileSync(FILE, 'utf8'));
-    const values: Partial<Record<ConfigKey, string>> = {};
-    for (const k of CONFIG_KEYS) if (typeof raw[k] === 'string' && raw[k].trim()) values[k] = raw[k].trim();
+    const values = parseConfig(readFileSync(FILE, 'utf8'));
     cache = { mtime, values };
     return values;
   } catch {

@@ -17,6 +17,7 @@ import path from 'path';
 import { SERVICES } from './connections';
 import { env } from './env';
 import { DATA_DIR } from './jsonStore';
+import { parseConfig } from './serverConfig';
 import { checkBackupFolder, readSettings } from './settings';
 
 export const BACKUP_KIND = 'smarthome-backup';
@@ -106,6 +107,7 @@ export function invalid(b: unknown): string | null {
 /** Does this backup carry connection keys or the Google sign-in? */
 export const hasSecrets = (b: unknown) => Object.keys((b as Partial<Backup> | null)?.files ?? {}).some(n => SECRET.has(n));
 
+const CONFIG_ENTRY = 'data/config.json';
 const origin = (u: string) => { try { return new URL(u).origin; } catch { return ''; } };
 
 /**
@@ -114,15 +116,21 @@ const origin = (u: string) => { try { return new URL(u).origin; } catch { return
  * unless the address is the one in use now. Returns why not, or null.
  */
 function strayAddress(b: Backup): string | null {
-  const e = b.files['data/config.json'];
+  const e = b.files[CONFIG_ENTRY];
   if (!e) return null;
-  const config = JSON.parse('text' in e ? e.text : Buffer.from(e.base64, 'base64').toString('utf8')) as Record<string, unknown>;
+  const config = parseConfig(contents(CONFIG_ENTRY, e).toString());
   for (const s of SERVICES) {
-    if (!s.urlKey || !config?.[s.urlKey] || config[s.keyKey]) continue;
+    if (!s.urlKey || !config[s.urlKey] || config[s.keyKey]) continue;
     const envKey = process.env[s.keyKey] ?? process.env[`NEXT_PUBLIC_${s.keyKey}`];
-    if (envKey && origin(String(config[s.urlKey])) !== origin(env(s.urlKey))) return `The backup has a new ${s.name} address without its key. Set ${s.name} up in Connections instead`;
+    if (envKey && origin(config[s.urlKey]!) !== origin(env(s.urlKey))) return `The backup has a new ${s.name} address without its key. Set ${s.name} up in Connections instead`;
   }
   return null;
+}
+
+/** What gets written for an entry; the config is reduced to the values the server would read. */
+function contents(name: string, e: Entry): string | Buffer {
+  const data = 'text' in e ? e.text : Buffer.from(e.base64, 'base64');
+  return name === CONFIG_ENTRY ? JSON.stringify(parseConfig(data.toString()), null, 2) : data;
 }
 
 async function writeAtomic(file: string, data: string | Buffer, secret: boolean) {
@@ -148,7 +156,7 @@ export async function restoreBackup(b: Backup): Promise<{ restored: number; save
   let restored = 0;
   for (const [name, e] of Object.entries(b.files)) {
     const file = target(name)!;
-    await writeAtomic(file, 'text' in e ? e.text : Buffer.from(e.base64, 'base64'), SECRET.has(name));
+    await writeAtomic(file, contents(name, e), SECRET.has(name));
     restored++;
   }
   return { restored, saved };
