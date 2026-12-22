@@ -10,6 +10,7 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { broadcast, jsonStore } from '@/lib/jsonStore';
+import { sameOriginJson } from '@/lib/sameOrigin';
 import { formatDuration, MAX_DURATION_MS, MAX_TIMERS, timeLeft, type KitchenTimer } from '@/lib/timers';
 
 export const dynamic = 'force-dynamic';
@@ -82,6 +83,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = sameOriginJson(req);
+  if (denied) return NextResponse.json({ error: denied }, { status: 403 });
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   try {

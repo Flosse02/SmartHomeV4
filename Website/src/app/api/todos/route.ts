@@ -7,6 +7,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from 'next/server';
 import { broadcast, jsonStore } from '@/lib/jsonStore';
+import { sameOriginJson } from '@/lib/sameOrigin';
 import { applyTodo, MAX_PEOPLE, REPEATS, tidyDone, toISO, type Todo, type TodoAction, type TodosDb } from '@/lib/todos';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +68,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = sameOriginJson(req);
+  if (denied) return NextResponse.json({ error: denied }, { status: 403 });
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   try {
