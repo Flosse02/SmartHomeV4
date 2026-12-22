@@ -69,7 +69,7 @@ export function SetupGuide() {
   const connected = services.filter(s => s.url && s.hasKey).length;
   const googleReady = !!setup?.services?.google?.url && !!setup?.services?.google?.hasKey;
   const steps: Step[] = [
-    { id: 'location', title: 'Location and time', detail: settings.location ? settings.location : 'For the weather, clock and fire danger', done: !!settings.location && settings.latitude != null, action: 'Set location' },
+    { id: 'location', title: 'Location and time', detail: settings.location ? settings.location : 'For the weather, warnings, clock and fire danger', done: !!settings.location && settings.latitude != null, action: 'Set location' },
     { id: 'connections', title: 'Connections', detail: connected ? `${connected} of ${services.length} connected` : 'Home Assistant, Jellyfin, Radarr, Sonarr, Google', done: connected > 0, optional: true, action: 'Connect services' },
     { id: 'accounts', title: 'Calendar', detail: account?.connected ? `Signed in as ${account.email ?? account.name}` : googleReady ? 'Sign in with Google' : 'Set up Google in Connections first', done: !!account?.connected, optional: true, action: googleReady ? 'Sign in' : 'Open' },
     { id: 'fire', title: 'Fire danger area', detail: settings.fireDanger?.district || 'Pick your district, or find it from your location', done: !!settings.fireDanger?.district, optional: true, action: 'Choose area' },

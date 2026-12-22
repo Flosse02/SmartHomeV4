@@ -12,7 +12,6 @@ import { ToggleSwitch } from '@/components/form/ToggleSwitch';
 import { BackupSection, ConnectionsSection, UpdateSection } from '@/components/settings/SetupSections';
 import { SmartAreaTab, TABS } from '@/components/SmartArea';
 import { openSetupGuide } from '@/components/SetupGuide';
-import { WARNING_STATES } from '@/lib/weatherWarningTypes';
 import { MultiSelectPicker } from '@/components/form/multiSelectPicker';
 import { DatePicker } from '@/components/form/DatePicker';
 import { type Bin, BIN_TYPES, binColor, binLabel, binsOn, isCollectionDay, nextCollectionDates, toISODate } from '@/lib/bins';
@@ -87,7 +86,7 @@ export default function Settings() {
         setMusicLocation(s.musicLocation ?? '');
         setPhotoLocation(s.photoLocation ?? '');
         setBackupFolder(s.backupFolder ?? '');
-        setWarningState(s.weatherWarnings?.state ?? '');
+        setWarningState(s.weatherWarnings?.state === 'off' ? 'off' : '');
         setSlideshowTimer(s.slideshowTimer ?? '5');
         setIdleTimeout(s.idleTimeout ?? '10');
         setTempUnits(s.tempUnits ?? '°C');
@@ -230,11 +229,7 @@ export default function Settings() {
     { value: '°F', label: '°F' },
   ];
 
-  const warningStateOptions = [
-    { value: '',    label: 'Automatic (WA with the fire area)' },
-    ...WARNING_STATES.map(st => ({ value: st, label: st === 'NSW' ? 'NSW and ACT' : st })),
-    { value: 'off', label: 'Off' },
-  ];
+  const warningOptions = [{ value: '', label: 'On' }, { value: 'off', label: 'Off' }];
   const weatherSpeedOptions = [
     { value: 'km/h',  label: 'km/h'  },
     { value: 'mph', label: 'mph' },
@@ -682,10 +677,10 @@ export default function Settings() {
         <div className="settings-row">
           <div className="settings-label-wrapper">
             <span className="settings-label">Weather warnings</span>
-            <span className="settings-hint">Severe ones near you pop up</span>
+            <span className="settings-hint">For your location. Severe ones pop up</span>
           </div>
           <div className="settings-right">
-            <Picker value={warningState} options={warningStateOptions} onChange={change(setWarningState)} />
+            <Picker value={warningState} options={warningOptions} onChange={change(setWarningState)} />
           </div>
         </div>
       </div>

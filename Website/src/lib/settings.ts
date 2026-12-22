@@ -19,7 +19,7 @@ export const DEFAULTS = {
   fireDanger:     { provider: 'emergencyWA', district: '', council: '' },
   // The first-run setup guide (components/SetupGuide.tsx) was finished.
   setupDone:      false,
-  // Bureau of Meteorology warnings (lib/weatherWarnings.ts): a state, 'off', or '' = WA when the WA fire area is set.
+  // Bureau of Meteorology warnings (lib/weatherWarnings.ts): 'off', or '' = on, for the location above.
   weatherWarnings: { state: '' as string },
   // Where the nightly backups go (lib/backup.ts); empty = ~/.smarthome-backups/auto.
   backupFolder:   '',

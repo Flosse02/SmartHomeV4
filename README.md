@@ -40,7 +40,7 @@ Start the dashboard with `sh runDev.sh` or `sh runProd.sh` from the repo root. F
     - Settings Tab - Connections, phone pairing, backups, updates, bin days, and settings like location, units and theme.
 
 ### Weather warnings
-Bureau of Meteorology warnings for your state (Settings → Weather → Weather warnings; automatic picks WA when the WA fire area is set). Marine-only warnings are left out. Ones that name your fire district, council or town, or cover the whole state, count as "near you": they show in the top bar and on the sleep screen, and severe ones (severe storms or weather, cyclones, moderate or major floods, heatwaves, fire weather) pop up on the kiosk and notify the phone (same switch as fire alerts). The feed comes from the Bureau's free RSS summaries, which have titles but no map areas, so "near you" is a name match: check the Bureau's site in an emergency.
+Bureau of Meteorology warnings for your location, anywhere in Australia. There's nothing extra to set up: the state and districts are worked out from the location in Settings → Location / Time (turn warnings off in Settings → Weather). Marine-only warnings are left out. Ones that name your forecast district, fire weather district, council (WA), town or capital city, or cover the whole state, count as "near you": they show in the top bar and on the sleep screen, and severe ones (severe storms or weather, cyclones, moderate or major floods, heatwaves, fire weather) pop up on the kiosk and notify the phone (same switch as fire alerts). Flood warnings name rivers rather than districts, so they usually show in the Weather tab under "Elsewhere": check the Bureau's site if you live near a river, and in any emergency.
 
 ### Fire danger setup and plugins
 In Settings → Fire danger, pick your fire weather district and local government, or press **Find from location** to fill both in from your weather location. The rating and bans also show on the kiosk sleep screen and on the phone app's Home screen.
@@ -112,7 +112,7 @@ When using WSL it wont automatically open the browser so simply open [http://loc
 - Kitchen timers shared between the kiosk and the phone (rings on both; start from recipe steps in cooking mode).
 - To-dos and repeating chores with people, on the kiosk's Notes tab and the phone's Lists tab.
 - Fire danger alerts: pop-up on the kiosk and phone notifications for Total Fire Bans and Catastrophic days.
-- Weather warnings from the Bureau of Meteorology: top bar, Weather tab, sleep screen, phone Home card; severe ones near home pop up and notify the phone.
+- Weather warnings from the Bureau of Meteorology: top bar, Weather tab, sleep screen, phone Home card; severe ones near home pop up and notify the phone. Worked out from your saved location.
 - First-run setup guide on the kiosk.
 - Connect the phone by QR code (Settings → Phone app → Show QR code), scanned with the camera or from the app's own Settings.
 - Top bar: fire danger and warnings on one or two short lines; tap for the details.

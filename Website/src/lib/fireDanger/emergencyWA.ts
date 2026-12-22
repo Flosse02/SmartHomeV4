@@ -18,8 +18,8 @@
 // feed exactly) and data/wa-councils.json (ABS boundaries; bare names mapped to
 // WA_COUNCILS below), both built by scripts/build-wa-fire-areas.py.
 
-import fs from 'fs';
 import path from 'path';
+import { findArea } from '../areaLookup';
 import type { FireAreaChoice, FireAreas, FireBan, FireDangerProvider, FireRating, ProviderResult } from './types';
 
 const FEED_BASE = 'https://api.emergency.wa.gov.au/v1/rss';
@@ -211,61 +211,14 @@ const byName = (a: string, b: string) => a.localeCompare(b, 'en-AU');
 
 // ─── Area lookup (district + local government) ───────────────────────────────
 
-interface AreaShape { name: string; rings: [number, number][][] }
-
 const DATA_DIR = path.join(process.cwd(), 'src', 'lib', 'fireDanger', 'data');
-const shapeCache = new Map<string, AreaShape[]>();
+const areaAt = (file: string, lat: number, lon: number) => findArea(path.join(DATA_DIR, file), lat, lon)?.name ?? null;
 
-function loadShapes(file: string): AreaShape[] {
-  // Read on first use rather than imported, so the boundary files (0.6 MB + 1.6 MB)
-  // aren't bundled into routes and are only loaded when someone presses "Find".
-  let shapes = shapeCache.get(file);
-  if (!shapes) {
-    shapes = (JSON.parse(fs.readFileSync(path.join(DATA_DIR, file), 'utf-8')) as { areas: AreaShape[] }).areas;
-    shapeCache.set(file, shapes);
-  }
-  return shapes;
-}
-
-/** Even-odd test across all of an area's rings (handles islands and holes). */
-function contains(shape: AreaShape, lon: number, lat: number): boolean {
-  let inside = false;
-  for (const ring of shape.rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i];
-      const [xj, yj] = ring[j];
-      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-  }
-  return inside;
-}
-
-function distanceToShape(shape: AreaShape, lon: number, lat: number): number {
-  let best = Infinity;
-  for (const ring of shape.rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [x1, y1] = ring[j];
-      const [x2, y2] = ring[i];
-      const dx = x2 - x1, dy = y2 - y1;
-      const len = dx * dx + dy * dy;
-      const t = len ? Math.max(0, Math.min(1, ((lon - x1) * dx + (lat - y1) * dy) / len)) : 0;
-      best = Math.min(best, Math.hypot(lon - (x1 + t * dx), lat - (y1 + t * dy)));
-    }
-  }
-  return best;
-}
-
-/** Area containing the point; if none (e.g. just off a simplified coastline), the nearest within ~2 km. */
-function areaAt(file: string, lat: number, lon: number): string | null {
-  const shapes = loadShapes(file);
-  const hit = shapes.find(s => contains(s, lon, lat));
-  if (hit) return hit.name;
-  let nearest: { name: string; d: number } | null = null;
-  for (const s of shapes) {
-    const d = distanceToShape(s, lon, lat);
-    if (!nearest || d < nearest.d) nearest = { name: s.name, d };
-  }
-  return nearest && nearest.d < 0.02 ? nearest.name : null;
+/** Full local government name ("Shire of Mundaring") for a point in WA, or null. */
+export function waCouncilAt(lat: number, lon: number): string | null {
+  const lga = areaAt('wa-councils.json', lat, lon);
+  // ABS names are bare ("Mundaring"); return the full name the dropdown uses.
+  return lga && (WA_COUNCILS.find(c => normaliseCouncil(c) === normaliseCouncil(lga)) ?? lga);
 }
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
@@ -295,9 +248,7 @@ const emergencyWA: FireDangerProvider = {
 
   async locate(latitude: number, longitude: number) {
     const district = areaAt('wa-fire-districts.json', latitude, longitude);
-    const lga = areaAt('wa-councils.json', latitude, longitude);
-    // ABS names are bare ("Mundaring"); return the full name the dropdown uses.
-    const council = lga && (WA_COUNCILS.find(c => normaliseCouncil(c) === normaliseCouncil(lga)) ?? lga);
+    const council = waCouncilAt(latitude, longitude);
     return { ...(district ? { district } : {}), ...(council ? { council } : {}) };
   },
 
